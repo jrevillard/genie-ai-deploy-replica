@@ -212,7 +212,10 @@ overlays decide:
 
 1. Add `.gitlab/agents/<cluster>/config.yaml` with `gitops.manifest_projects` scoped to `overlays/<cluster>/**`.
 2. Generate a SOPS keypair: `./scripts/sops-genkey.sh <cluster>`. Store the private key in the cluster and the public key in `.sops.yaml`.
-3. Add a `creation_rule` for the cluster path in `.sops.yaml` (the script handles this in step 2).
+3. Add a `creation_rule` for the cluster path in `.sops.yaml`, with the
+   placeholder `REPLACE_WITH_sops_<cluster>.age.pub` as its `age:` value.
+   The script from step 2 substitutes that placeholder with the public half
+   it generated; it does not create the rule itself.
 4. Create the overlay tree under `overlays/<cluster>/<env>/`.
 5. Create the Agent token in the GitLab UI (Project > Infrastructure > Kubernetes clusters > Connect a cluster, Agent tab) and install the Agent via the helm command in the Quickstart above.
 
