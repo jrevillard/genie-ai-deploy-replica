@@ -7,7 +7,10 @@ spec:
   interval: 1m0s
   url: https://opensource.unicc.org/un/itu/genie-ai-deploy.git
   ref:
-    branch: feat/deploy-repo
+    # The repo's own branch. The configuration this cluster reads
+    # is the repository's MAIN branch — a feature branch would stop
+    # being reconciled the day it is merged.
+    branch: main
   # When the GitLab Agent is connected, the `gitops` module reads the
   # repo on the cluster's behalf and no secretRef is needed. Without
   # the Agent (manual install path, or Cloudflare WAF blocking the
