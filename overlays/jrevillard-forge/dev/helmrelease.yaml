@@ -1,0 +1,82 @@
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: genieai
+  namespace: flux-system
+spec:
+  # The bound has to cover a cold image pull, not just reconciliation: a
+  # fresh cluster pulls ~20 GB of images (the reranker alone is 6.8 GB)
+  # at the registry's speed before any pod can start, which outruns any
+  # reconcile-sized timeout with "context deadline exceeded".
+  timeout: 120m
+  interval: 10m0s
+  chart:
+    spec:
+      # The chart lives under charts/genieai-umbrella/ in the genie-ai
+      # repo, not at the root. Without the prefix the helm-controller
+      # looks for <artifact>/genieai-umbrella/ and fails with
+      # 'invalid chart reference: no such file or directory'.
+      chart: charts/genieai-umbrella
+      version: "0.2.177"
+      sourceRef:
+        kind: GitRepository
+        name: genie-ai
+        namespace: flux-system
+  releaseName: genieai
+  targetNamespace: genieai
+  install:
+    # The chart's pre-upgrade and pre-install hooks run jobs that target
+    # the release namespace, but do NOT create it. Without createNamespace
+    # the install fails with `namespaces "X" not found` at the first hook.
+    # Documented in charts/genieai-umbrella/README.md ("Quickstart").
+    createNamespace: true
+    # 60m, not the 5m helm-controller default: 8 services + 3
+    # operator-managed CRDs (Keycloak, Arango, CNPG) must reconcile
+    # before the install can report Done, and on a REBUILT cluster the
+    # install also pulls every image (~20 GB) before the pods can start
+    # — a shorter bound dies in "context deadline exceeded" mid-pull.
+    # The node answers API calls in tens of seconds, which stretches
+    # every helm step well past what the default assumes.
+    timeout: 3600s
+    remediation:
+      retries: 3
+  upgrade:
+    # No cleanup on failure: this cluster is slow to converge (arango
+    # bootstrap, CNPG initdb, the realm import), so an action that
+    # misses its window must NOT take the resources it just created
+    # down with it. With the cleanup on, every failed attempt deleted
+    # the claims and the operator CRs it had just applied, and the next
+    # attempt started from nothing - a loop where nothing ever
+    # converged and no release revision was ever stored. Leaving the
+    # resources in place makes the next attempt an incremental apply
+    # over what already exists.
+    #
+    # (spec.install has no cleanupOnFail field: the HelmRelease API
+    # exposes it for upgrades only.)
+    cleanupOnFail: false
+    # Bounds the whole action, hooks included. The node answers API
+    # calls in tens of seconds and every helm step pays that latency,
+    # so a window sized for a responsive cluster expires long before
+    # the apply is done.
+    timeout: 3600s
+    remediation:
+      retries: 3
+  valuesFrom:
+    # The ConfigMap owns EVERY value this overlay carries — clusterProfile,
+    # namespace, the per-cluster overrides, all of it. There is no inline
+    # `values:` block (see below), so the ConfigMap is the single source.
+    #
+    # No Secret here: this overlay's secrets are the SealedSecrets
+    # under secrets/, which the chart consumes through its own
+    # envSecrets rows — not through a valuesFrom Secret.
+    - name: genieai-forge-public
+      kind: ConfigMap
+  # No inline `values:` block: this overlay needs no chart-wide switch.
+  # `data.keycloak.failOnPlaceholderSecrets` stays at the chart's
+  # default (true), and the render passes with it ON — the overlay
+  # declares all three client secrets as non-placeholder values and
+  # all five convergence `envSecrets` rows, so nothing is left
+  # unresolved. Switching the guard off bought nothing and cost the
+  # second half of it: the check that fails the render when the realm
+  # file carries a `$(env:VAR)` no envSecret row resolves (kcc would
+  # then fail at import time with an opaque parse error).

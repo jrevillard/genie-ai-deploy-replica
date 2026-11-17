@@ -1,0 +1,95 @@
+# Flux HelmReleases for the three observability operators. The
+# genieai-umbrella chart renders only the CRs these controllers
+# reconcile (VMSingle / VLSingle / VTSingle / OpenTelemetryCollector /
+# Grafana / GrafanaDatasource / GrafanaDashboard / GrafanaAlertRule) —
+# the operators themselves are cluster bootstrap prerequisites,
+# same posture as CNPG / kube-arangodb / sealed-secrets /
+# keycloak-operator.
+#
+# Each operator runs in its own system namespace. The chart-rendered
+# CRs land in `genieai` (the genieai-umbrella HelmRelease's target
+# namespace); cluster-scoped CRDs from each chart are reconciled
+# against any namespace the operator's RBAC allows.
+---
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: victoria-metrics-operator
+  namespace: flux-system
+spec:
+  interval: 1m0s
+  chart:
+    spec:
+      chart: victoria-metrics-operator
+      version: "0.68.1"
+      sourceRef:
+        kind: HelmRepository
+        name: vm
+        namespace: flux-system
+  releaseName: victoria-metrics-operator
+  targetNamespace: vmoperator-system
+  install:
+    createNamespace: true
+    remediation:
+      retries: -1
+  upgrade:
+    remediation:
+      retries: -1
+---
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: opentelemetry-operator
+  namespace: flux-system
+spec:
+  interval: 1m0s
+  chart:
+    spec:
+      chart: opentelemetry-operator
+      version: "0.126.0"
+      sourceRef:
+        kind: HelmRepository
+        name: opentelemetry
+        namespace: flux-system
+  releaseName: opentelemetry-operator
+  targetNamespace: opentelemetry-operator-system
+  install:
+    # The chart's webhook requires cert-manager (cert-manager.io/v1
+    # Certificate resources for the operator-serving certs). cert-manager
+    # is a Phase 2 cluster prerequisite (cert-manager + Envoy Gateway
+    # per charts/genieai-umbrella/README.md "Cluster prerequisites");
+    # install it via genie-ai/scripts/install-prereqs.sh before this
+    # release — without it the admission webhook fails to start and the
+    # OpenTelemetryCollector CRs the genieai-umbrella chart renders are
+    # never reconciled.
+    createNamespace: true
+    remediation:
+      retries: -1
+  upgrade:
+    remediation:
+      retries: -1
+---
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: grafana-operator
+  namespace: flux-system
+spec:
+  interval: 1m0s
+  chart:
+    spec:
+      chart: grafana-operator
+      version: "5.25.0"
+      sourceRef:
+        kind: HelmRepository
+        name: grafana
+        namespace: flux-system
+  releaseName: grafana-operator
+  targetNamespace: grafana-operator-system
+  install:
+    createNamespace: true
+    remediation:
+      retries: -1
+  upgrade:
+    remediation:
+      retries: -1

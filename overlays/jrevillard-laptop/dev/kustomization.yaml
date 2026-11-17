@@ -1,0 +1,41 @@
+# Explicit resource list.
+#
+# NO SOPS here, on purpose: the laptop overlay's secrets are the
+# SealedSecrets under secrets/ (encrypted against the cluster's
+# sealed-secrets key), and the public values ride the plain ConfigMap
+# (values.yaml). The SOPS pair (secrets.template.yaml / secrets.sops.yaml)
+# stays in the repo as the template for a future cluster whose secret
+# manager feeds the chart's values — it is deliberately NOT wired here,
+# and the HelmRelease reads no valuesFrom Secret.
+resources:
+  - namespace-genieai.yaml
+  - mailpit.yaml
+  - gitrepository-chart.yaml
+  - helmrepository-arango.yaml
+  - helmrepository-jetstack.yaml
+  - helmrepository-observability.yaml
+  - values.yaml
+  - helmrelease.yaml
+  - helmrelease-kube-arangodb.yaml
+  - helmrelease-cert-manager.yaml
+  - helmrelease-observability-operators.yaml
+  # SealedSecrets — materialized by the sealed-secrets operator
+  # (installed cluster-prereq). Plaintext values were generated
+  # locally with throwaway dev passwords and encrypted via
+  # `kubeseal --controller-namespace=sealed-secrets
+  # --controller-name=sealed-secrets-controller`. The plaintext NEVER touched
+  # git or any remote — only the encrypted spec.encryptedData blocks
+  # below are committed. The controller decrypts at apply time and
+  # produces a normal K8s Secret in the genieai namespace.
+  - secrets/arango-root-secret.yaml
+  - secrets/arango-jwt-secret.yaml
+  - secrets/keycloak-admin-credentials.yaml
+  - secrets/keycloak-db-credentials.yaml
+  - secrets/keycloak-proxy-client-secret.yaml
+  - secrets/kc-dataprep-client-secret.yaml
+  - secrets/kc-grafana-client-secret.yaml
+  - secrets/translation-cache-password.yaml
+  - secrets/keycloak-convergence-credentials.yaml
+  - secrets/vllm-api-key.yaml
+  - secrets/okf-server-client-secret.yaml
+  - secrets/okf-internal-secret.yaml

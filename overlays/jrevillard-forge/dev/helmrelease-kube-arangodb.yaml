@@ -1,0 +1,50 @@
+# Namespaced kube-arangodb operator for the genieai environment.
+#
+# The kube-arangodb operator watches exactly ONE namespace — the one
+# it is deployed in (o.Config.Namespace is passed to the resource
+# watcher; upstream issue arangodb/kube-arangodb#401, open since
+# 2019, tracks cross-namespace support). The cluster operator
+# installed by scripts/install-prereqs.sh in arango-system therefore
+# never sees the ArangoDeployment rendered by genieai-umbrella in
+# this namespace. Upstream's sanctioned pattern is one chart install
+# per namespace ("operators claim exclusive access to a namespace").
+#
+# This instance:
+#   - scope=namespaced → in-namespace RBAC only, no ClusterRoles
+#   - CRD management off → the arango-system instance owns the CRDs;
+#     two writers on the CRD definitions would fight
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: kube-arangodb
+  namespace: flux-system
+spec:
+  interval: 1m0s
+  chart:
+    spec:
+      chart: kube-arangodb
+      version: "1.4.7"
+      sourceRef:
+        kind: HelmRepository
+        name: arango
+        namespace: flux-system
+  releaseName: kube-arangodb
+  targetNamespace: genieai
+  # The namespace is created by this overlay (namespace-genieai.yaml,
+  # listed first in kustomization.yaml) — the chart never renders a
+  # Namespace — so do NOT let this release create it either (two
+  # creators race and helm fails with "namespace already exists").
+  # If this release reconciles before the umbrella install lands,
+  # helm-controller retries at the interval above.
+  install:
+    createNamespace: false
+    remediation:
+      retries: -1
+  upgrade:
+    remediation:
+      retries: -1
+  values:
+    operator:
+      scope: namespaced
+      enableCRDManagement: false
+      enableCRDCreation: false

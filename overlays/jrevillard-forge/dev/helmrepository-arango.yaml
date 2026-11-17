@@ -1,0 +1,13 @@
+# Helm index for the kube-arangodb operator chart. The cluster
+# bootstrap (genie-ai scripts/install-prereqs.sh) installs the same
+# chart from this repo into arango-system as the cluster-wide CRD
+# owner; the per-environment namespaced instance below consumes the
+# same index, so both track the same upstream.
+apiVersion: source.toolkit.fluxcd.io/v1
+kind: HelmRepository
+metadata:
+  name: arango
+  namespace: flux-system
+spec:
+  interval: 5m0s
+  url: https://arangodb.github.io/kube-arangodb

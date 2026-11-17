@@ -1,0 +1,11 @@
+# Serena MCP worktree cache (auto-registered per worktree by SessionStart).
+# Holds symbol index, project memories, and per-worktree state. Never
+# committed; restoring from a fresh clone is a no-op for end users.
+.serena/
+
+# Per-cluster SOPS age private key. The public half is committed under
+# sops/<cluster>.age.pub (the .pub suffix is in the ! exception below);
+# the private half stays on the cluster and in the operator's
+# password manager, never in git.
+sops/*.age
+!sops/*.age.pub

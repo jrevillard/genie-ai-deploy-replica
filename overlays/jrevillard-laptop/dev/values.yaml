@@ -1,0 +1,212 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: genieai-laptop-public
+  namespace: flux-system
+data:
+  values.yaml: |
+    # Public values for jrevillard's local minikube dev cluster.
+    #
+    # === DAY-TO-DAY DEV LOOP (laptop-build, the primary use case) ===
+    # For local code iteration, switch each service to a locally-built
+    # image rather than the registry:
+    #   eval $(minikube docker-env)
+    #   docker build -t genie-ai-backend:dev components/gov-chat-backend/
+    #   docker build -t genie-ai-frontend:dev components/gov-chat-frontend/
+    #   # ...repeat for every service...
+    # Then override per-service image here:
+    #   services:
+    #     backend:
+    #       image: { repository: genie-ai-backend, tag: dev, pullPolicy: Never }
+    #     frontend:
+    #       image: { repository: genie-ai-frontend, tag: dev, pullPolicy: Never }
+    # Flux picks up the change on its 10m interval (or force-reconcile
+    # with `flux reconcile hr genieai -n flux-system`).
+    #
+    # === INITIAL VALIDATION (registry images, what this file ships with) ===
+    # Image source = the GitLab Container Registry, using the chart's
+    # default tag. Proves the GitOps wiring (Flux + Agent + SOPS) works
+    # end-to-end before swapping to local images.
+    clusterProfile: dev
+    namespace: genieai
+    # Traces: validate the span pipeline live on the laptop (VT + the
+    # collector's traces pipeline). Logs are chart-default on.
+    observability:
+      traces:
+        enabled: true
+      # Metrics on so the Grafana dashboards render: all but one of the
+      # shipped dashboards query the Prometheus datasource (even the
+      # traces/logs ones — they are PromQL over VictoriaMetrics), so with
+      # metrics off the chart correctly emits zero GrafanaDashboard CRs —
+      # and the dashboards would then never be proven on any cluster.
+      # The one exception is service-logs (LogsQL only): it renders with
+      # logs alone, which is on here anyway.
+      metrics:
+        enabled: true
+      # The Grafana tier had never been applied anywhere: it is chart-
+      # default off, so the CRs were only ever validated against the CRD
+      # schema. Enabled here to prove the whole chain live — the CR is
+      # accepted, the operator builds the Deployment, the Service
+      # selector matches its `app: genieai-grafana` pods, the nine
+      # dashboards are imported, and /grafana answers through the edge.
+      # grafana-operator is a cluster prerequisite
+      # (install-prereqs.sh --with-grafana).
+      grafana:
+        enabled: true
+    imageRegistry: "registry.opensource.unicc.org/un/itu/genie-ai"
+    envoyGateway:
+      enabled: true
+    ingress:
+      # Edge tier on: Envoy Gateway (chart dependency) terminates TLS for
+      # genieai.local with a cert-manager Certificate from the throwaway
+      # `selfsigned` ClusterIssuer (applied off-chart on the laptop).
+      # /etc/hosts maps genieai.local to whatever reaches the Envoy
+      # data plane today: the LoadBalancer IP under `minikube tunnel`,
+      # the node IP behind a userspace relay to the nodePort, or
+      # 127.0.0.1 under a kubectl port-forward for one-off checks.
+      # KC_PUBLIC_ORIGIN and the Keycloak hostname derive from
+      # scheme+host.
+      enabled: true
+      # Single-stack laptop cluster: this release owns the cluster-scoped
+      # `envoy` GatewayClass (chart default is false — a shared cluster
+      # must not have one release deleting another's GatewayClass).
+      createGatewayClass: true
+      host: genieai.local:4443
+      scheme: https
+      tls:
+        enabled: true
+        issuerName: selfsigned
+    services:
+      clamav:
+        resources:
+          requests: { cpu: 100m, memory: 256Mi }
+          # 2Gi, not the 1Gi chart default: clamd loads the full
+          # signature set (3.2M signatures) into memory and crosses 1Gi
+          # before settling, which OOMKills the pod. Kept at 2Gi rather
+          # than 3Gi because this node has 10 Gi in total - a limit
+          # above what the node can spare turns a pod OOM into a node
+          # OOM (see the backend note below).
+          limits: { cpu: 1, memory: 2Gi }
+      documentRepository:
+        resources:
+          requests: { cpu: 100m, memory: 128Mi }
+          # 2Gi, not the 1Gi chart default: the Node process crosses 1Gi
+          # during startup (volume scan + warmup) on a cold uploads
+          # volume and gets OOMKilled.
+          limits: { cpu: 1, memory: 2Gi }
+      backend:
+        # The chart default is a 12 Gi limit — sized for the in-process CPU
+        # translation fallback (Xenova/nllb-200-distilled-600M, 4 threads),
+        # which loads when the GPU translation endpoint is unreachable.
+        # The laptop node has 10 Gi in total, so a limit above what the
+        # node can spare does not protect the pod: the container balloons
+        # until the NODE runs out of memory, and the control plane dies
+        # with it (observed: the cluster came back with an empty etcd).
+        #
+        # 8 Gi is the laptop's historical value: the CPU fallback does not
+        # fit (it needs more than that), so a GPU blip OOMKills the
+        # backend pod — which restarts and re-checks the GPU — instead of
+        # the node. The fallback cannot work on this node either way;
+        # what matters is that the failure stays inside the pod.
+        resources:
+          requests: { cpu: 100m, memory: 1Gi }
+          limits: { cpu: 1, memory: 8Gi }
+        # The browser Origin (port-forward origin here). The backend CORS
+        # middleware rejects every cross-origin POST when unset — including
+        # same-origin ones from behind the edge proxy, because the browser
+        # sends an Origin header on every POST.
+        #
+        # A MAP: the chart takes the operator's environment as a map so
+        # Helm merges it key by key — setting one variable here keeps every
+        # default the chart declares beside it.
+        env:
+          CORS_ALLOWED_ORIGINS: "https://genieai.local:4443"
+          # The GPU node's vLLM endpoints serve a self-signed certificate
+          # (env Section 14 remote-GPU mode; compose passes the same
+          # variable). Without it the backend's translation health check
+          # rejects the cert — and since the endpoint is a NAMED API, the
+          # application treats it as mandatory and refuses to start rather
+          # than falling back to the in-process CPU model.
+          NODE_TLS_REJECT_UNAUTHORIZED: "0"
+        # GPU-node translation API (vLLM, OpenAI-compatible). It is a named
+        # API, so the application always uses it and the backend waits for
+        # it to answer at startup. Requires the vllm-api-key Secret.
+        translation:
+          # The GPU node's published endpoint: the domain resolves to
+          # 49.13.243.43 and the site NAT forwards :444 to the node's
+          # 10.0.0.110:444. The backend refuses to start unless this
+          # API answers (a named translation API is mandatory), so the
+          # vllm-api-key Secret must carry a working key.
+          endpoint: "https://ai.assembly.govstack.global:444/translation"
+          modelId: "google/gemma-3-4b-it"
+        # In-cluster OPEA ChatQnA Service (rendered by the chart when
+        # opea.enabled=true). The backend talks to it for chat; the
+        # OPEA tier itself talks to the external GPU API at the
+        # opea.gpu.nodeHost below.
+        opeaHost: "chatqna.genieai.svc.cluster.local"
+    opea:
+      # OPEA orchestrator tier on the external GPU API (10.0.0.110,
+      # published publicly as ai.assembly.govstack.global:444) — same
+      # remote-GPU mode as the compose path. vllm-api-key carries both
+      # VLLM_API_KEY and HF_TOKEN.
+      enabled: true
+      gpu:
+        mode: external
+        # The public route to the GPU API: the domain resolves to
+        # 49.13.243.43 and the site NAT forwards :444 to the node's
+        # 10.0.0.110:444. A DNS name cannot become a NetworkPolicy
+        # CIDR, so allowedCIDRs pins the resolved address — if the
+        # domain ever re-points, this list must move with it or every
+        # model call times out under default-deny with no error.
+        nodeHost: "https://ai.assembly.govstack.global:444"
+        allowedCIDRs: ["49.13.243.43/32"]
+        # The GPU node serves a certificate signed by an internal CA the
+        # pods' trust store does not carry, so model calls need
+        # OPEA_SSL_SKIP_VERIFY=1. The chart defaults this to false and
+        # never infers it from the scheme; a deployment that leaves it
+        # unset gets CERTIFICATE_VERIFY_FAILED on every model call.
+        skipTlsVerify: true
+    data:
+      keycloak:
+        # Realm convergence (kcc Job, post-install/post-upgrade hook).
+        # Real client secrets come from the SealedSecrets below via
+        # envSecrets rows; the chart's render-time guard requires every
+        # realm placeholder to resolve from these.
+        convergence:
+          enabled: true
+          envSecrets:
+            - { envVar: KC_PROXY_CLIENT_SECRET, secretName: keycloak-proxy-client-secret, secretKey: KEYCLOAK_PROXY_CLIENT_SECRET }
+            - { envVar: KC_DATAPREP_CLIENT_SECRET, secretName: kc-dataprep-client-secret, secretKey: KC_DATAPREP_CLIENT_SECRET }
+            - { envVar: KC_GRAFANA_CLIENT_SECRET, secretName: kc-grafana-client-secret, secretKey: KEYCLOAK_GRAFANA_CLIENT_SECRET }
+            - { envVar: GENIE_ADMIN_PASSWORD, secretName: keycloak-convergence-credentials, secretKey: GENIE_ADMIN_PASSWORD }
+            - { envVar: EMAIL_PASSWORD, secretName: keycloak-convergence-credentials, secretKey: EMAIL_PASSWORD }
+        # Mail sink (see mailpit.yaml). The chart leaves verifyEmail and
+        # resetPasswordAllowed at the Compose default — true — and fails the
+        # render without a mail server, so this environment supplies one that
+        # catches the mail instead of dropping it. This is the VALIDATION
+        # cluster: a run must not send real mail to real addresses, and the
+        # message stays readable on :8025. A deployment that owns a mailbox
+        # (the compose/ansible path reads EMAIL_* from .env) names its own
+        # relay here — host smtp.gmail.com, port 587, starttls, auth — and
+        # keeps the same chart defaults.
+        smtp:
+          from: no-reply@genieai.local
+          host: mailpit.genieai.svc.cluster.local
+          port: 1025
+          ssl: false
+          starttls: false
+          auth: false
+        # Non-empty, non-placeholder values required by the chart's
+        # render-time guard. The realm reads the real secrets through the
+        # envSecrets rows above, not from these strings.
+        clientSecrets:
+          proxyClient: "supplied-via-envsecrets"
+          dataprep:    "supplied-via-envsecrets"
+          grafana:     "supplied-via-envsecrets"
+        # Operator contact (required by the chart — no placeholder).
+        adminEmail: jerome.revillard@wanadoo.fr
+    # The Deployment progress window: this venue declares NO override —
+    # the chart default (1800s) is calibrated on IT (an 18-minute first
+    # install, almost all of it image pull; the pull alone outran the
+    # 15-minute bound on a rebuilt cluster). An install that truly hangs
+    # is bounded by the install timeout (2700s) below.

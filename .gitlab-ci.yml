@@ -1,0 +1,299 @@
+stages:
+  - validate
+  - dry-run
+  - deploy
+  - .post
+
+variables:
+  SOPS_VERSION: "3.10.2"
+  FLUX_VERSION: "2.4.0"
+
+.validate-base:
+  rules:
+    - changes:
+        - overlays/**/*
+        - clusters/**/*
+        - scripts/**/*
+        - .gitlab-ci.yml
+        - .sops.yaml
+        - sops/**/*
+
+.flux-schemas:
+  before_script:
+    - apk add --no-cache bash curl
+    - |
+      SCHEMAS_DIR=/tmp/flux-schemas
+      mkdir -p "$SCHEMAS_DIR"
+      # Install yq from upstream release binary (no alpine package).
+      curl -fsSL -o /usr/local/bin/yq "https://github.com/mikefarah/yq/releases/download/v4.40.5/yq_linux_amd64"
+      chmod +x /usr/local/bin/yq
+      # pipefail guards the fetches: without it a curl failure
+      # mid-pipeline leaves yq's empty output as the schema and the
+      # gate degrades to a silent skip.
+      set -o pipefail
+      # Download each CRD + extract openAPIV3Schema to JSON, written
+      # FLAT under the one name kubeconform's template lookup resolves
+      # ({{ .ResourceKind }}-{{ .Group }}-{{ .ResourceAPIVersion }}).
+      # HelmRepository included: the HelmReleases reach it through
+      # spec.chart.spec.sourceRef, and an unknown-kind pass hides a
+      # mistyped sourceRef.
+      for entry in \
+        "helm.toolkit.fluxcd.io/v2 helmrelease helm-controller/main/config/crd/bases/helm.toolkit.fluxcd.io_helmreleases.yaml" \
+        "source.toolkit.fluxcd.io/v1 gitrepository source-controller/main/config/crd/bases/source.toolkit.fluxcd.io_gitrepositories.yaml" \
+        "source.toolkit.fluxcd.io/v1 helmrepository source-controller/main/config/crd/bases/source.toolkit.fluxcd.io_helmrepositories.yaml" \
+        "kustomize.toolkit.fluxcd.io/v1 kustomization kustomize-controller/main/config/crd/bases/kustomize.toolkit.fluxcd.io_kustomizations.yaml"; do
+        api="${entry%% *}"; rest="${entry#* }"
+        kind="${rest%% *}"; path="${rest#* }"
+        group="${api%%/*}"; ver="${api##*/}"
+        file="${kind}-${group}-${ver}.json"
+        url="https://raw.githubusercontent.com/fluxcd/${path}"
+        curl -fsSL "$url" | yq -o=json '.spec.versions[0].schema.openAPIV3Schema' > "$SCHEMAS_DIR/${file}"
+      done
+      # A CRD whose schema path changed yields a literal `null` with
+      # exit 0 — that would re-close the gate silently, so assert each
+      # file carries a real schema root before the render step runs.
+      # The schemas track the controllers' main branch, not FLUX_VERSION:
+      # upstream-newer fields validate a superset of what runs (accepted
+      # drift window; pin the controller tags on a flux upgrade).
+      for f in "$SCHEMAS_DIR"/*.json; do
+        grep -q '"type"' "$f" || { echo "empty/broken schema: $f"; exit 1; }
+      done
+
+# Hidden template: the kustomize + kubeconform toolchain, one
+# toolchain for every dry-run job. kustomize comes from upstream
+# (alpine's package is too old for the kustomize.config.k8s.io/v1beta1
+# files this repo uses); kubeconform ships as a single-binary tarball,
+# SHA256-verified against the upstream CHECKSUMS file (one per release
+# — the per-asset .sha256 files 404). Consumed with
+# `!reference [.kustomize-tools, before_script]`; a version bump is
+# one edit.
+.kustomize-tools:
+  before_script:
+    - apk add --no-cache bash curl
+    - curl -fsSL -o /tmp/kustomize.tar.gz "https://github.com/kubernetes-sigs/kustomize/releases/download/kustomize%2Fv5.5.0/kustomize_v5.5.0_linux_amd64.tar.gz"
+    - tar -xzf /tmp/kustomize.tar.gz -C /usr/local/bin kustomize
+    - rm /tmp/kustomize.tar.gz
+    - kustomize version
+    - curl -fsSL -o /tmp/kubeconform.tar.gz "https://github.com/yannh/kubeconform/releases/download/v0.6.7/kubeconform-linux-amd64.tar.gz"
+    - curl -fsSL "https://github.com/yannh/kubeconform/releases/download/v0.6.7/CHECKSUMS" | awk '/  kubeconform-linux-amd64.tar.gz$/ {print $1"  kubeconform.tar.gz"}' > /tmp/kubeconform.tar.gz.sha256
+    - (cd /tmp && sha256sum -c kubeconform.tar.gz.sha256)
+    - tar -xzf /tmp/kubeconform.tar.gz -C /usr/local/bin kubeconform
+    - rm /tmp/kubeconform.tar.gz /tmp/kubeconform.tar.gz.sha256
+
+validate:lint:
+  extends: .validate-base
+  stage: validate
+  image: alpine:3.20
+  before_script:
+    - apk add --no-cache bash
+  script:
+    - ./scripts/ci-lint.sh
+  # Inherits the `changes:` path scope from .validate-base. An inline
+  # `if:` would OR-merge and re-run lint on every MR/push regardless
+  # of which files changed.
+
+validate:secrets:
+  extends: .validate-base
+  stage: validate
+  image: alpine:3.20
+  before_script:
+    - apk add --no-cache bash curl
+    # sops is installed from the upstream release binary rather than
+    # pulled as a container image: the runner has anonymous pull
+    # access to Docker Hub but not to ghcr.io (HEAD on a manifest
+    # returns "denied: denied" for any org, including the official
+    # getsops one). Verified empirically on this runner
+    # (pipeline 12423).
+    - curl -fsSL -o /usr/local/bin/sops "https://github.com/getsops/sops/releases/download/v${SOPS_VERSION}/sops-v${SOPS_VERSION}.linux.amd64"
+    - chmod +x /usr/local/bin/sops
+  script:
+    # `sops filestatus` is parse-only: it validates the SOPS metadata
+    # block (age recipients, MAC, version) without decrypting the
+    # payload, so no age private key is needed in CI. It catches:
+    # truncated files, malformed recipient blocks, version drift, files
+    # encrypted with no recipients (which would surface as a silent
+    # decrypt failure on the cluster), and merge conflicts producing
+    # half-encrypted files. It does NOT verify the encryption is
+    # correct for our key — the sops-age Secret on the cluster is the
+    # source of truth for that.
+    #
+    # When no secrets.sops.yaml exists yet (operator bootstrap not yet
+    # committed for any cluster), pass with a reminder rather than fail.
+    - cd "${CI_PROJECT_DIR:-.}"
+    - |
+      set -euo pipefail
+      files=$(find overlays/ -name 'secrets.sops.yaml' 2>/dev/null || true)
+      if [ -z "$files" ]; then
+        echo "INFO: no secrets.sops.yaml found under overlays/. Once an operator"
+        echo "      runs ./scripts/sops-genkey.sh <cluster> + commits the resulting"
+        echo "      overlays/<cluster>/**/secrets.sops.yaml, this check will validate it."
+        exit 0
+      fi
+      printf '%s\n' "$files" | xargs sops filestatus
+
+validate:overlays-syntax:
+  extends: .validate-base
+  stage: validate
+  image: alpine:3.20
+  before_script:
+    # kubeconform validates: YAML syntax (indentation, quoting,
+    # structure), known Kubernetes kinds (Deployment, Service, Secret,
+    # ConfigMap, ...), and required + field-type correctness on those
+    # kinds. The Flux CRD schemas come from .flux-schemas, the tools
+    # from .kustomize-tools — both consumed by reference, because a
+    # job's own before_script REPLACES an extended template's.
+    - !reference [.flux-schemas, before_script]
+    - !reference [.kustomize-tools, before_script]
+  script:
+    - cd "${CI_PROJECT_DIR:-.}"
+    - |
+      set -euo pipefail
+      # kustomization.yaml is NOT a Kubernetes manifest — it is the
+      # Kustomize build file (apiVersion kustomize.config.k8s.io/v1beta1,
+      # no `kind`), so kubeconform rejects it with "missing 'kind' key".
+      # It is validated by the dry-run jobs, which render the tree it
+      # describes. The SOPS and template files are encrypted sources, not
+      # manifests either.
+      files=$(find overlays/ -name '*.yaml' -not -name 'kustomization.yaml' \
+                -not -name '*.sops.yaml' -not -name '*.template.yaml')
+      if [ -z "$files" ]; then
+        echo "INFO: no overlay YAML files found"; exit 0
+      fi
+      # -strict rejects unknown fields on KNOWN schemas (its original
+      # purpose). -ignore-missing-schemas handles unknown kinds
+      # separately.
+      printf '%s\n' "$files" | xargs kubeconform \
+        -schema-location default -schema-location '/tmp/flux-schemas/{{ .ResourceKind }}-{{ .Group }}-{{ .ResourceAPIVersion }}.json' \
+        -ignore-missing-schemas -strict -summary -kubernetes-version 1.33.0
+
+dry-run:jrevillard-laptop/dev:
+  extends: .validate-base
+  stage: dry-run
+  image: alpine:3.20
+  before_script:
+    - !reference [.kustomize-tools, before_script]
+    - !reference [.flux-schemas, before_script]
+  script:
+    # The laptop overlay is the one this repository actually deploys, and
+    # until this job existed nothing rendered it: `kustomize build
+    # clusters/<name>` only produces the GitRepository and the
+    # Kustomization that points at the overlay, because the flux
+    # Kustomization resolves the overlay path at reconcile time. So a
+    # broken overlay (a resource missing from the resources list, a
+    # mistyped field) reached the cluster through Flux and failed there,
+    # with the cluster as the first place it was ever parsed.
+    - cd "${CI_PROJECT_DIR:-.}"
+    - set -euo pipefail
+    - kustomize build overlays/jrevillard-laptop/dev | kubeconform -schema-location default -schema-location '/tmp/flux-schemas/{{ .ResourceKind }}-{{ .Group }}-{{ .ResourceAPIVersion }}.json' -ignore-missing-schemas -summary -kubernetes-version 1.33.0
+  rules:
+    - changes:
+        - clusters/jrevillard-laptop/**
+        - overlays/jrevillard-laptop/**
+
+dry-run:jrevillard-forge/dev:
+  extends:
+    - .validate-base
+    - .flux-schemas
+  stage: dry-run
+  image: alpine:3.20
+  before_script:
+    - !reference [.kustomize-tools, before_script]
+    - !reference [.flux-schemas, before_script]
+  script:
+    # Same render gate as the laptop job, for the forge overlay, plus
+    # the cluster bootstrap subtree: `kustomize build overlays/...`
+    # renders what Flux reconciles, `kustomize build clusters/...`
+    # renders the GitRepository and Flux Kustomizations an operator
+    # applies manually on first bootstrap. 1.35.0 (not the laptop
+    # job's 1.33.0) because the forge cluster runs k3s v1.35.9 — each
+    # dry-run job validates against the k8s version it targets.
+    - cd "${CI_PROJECT_DIR:-.}"
+    - set -euo pipefail
+    - for t in clusters/jrevillard-forge overlays/jrevillard-forge/dev; do kustomize build "$t" | kubeconform -schema-location default -schema-location '/tmp/flux-schemas/{{ .ResourceKind }}-{{ .Group }}-{{ .ResourceAPIVersion }}.json' -ignore-missing-schemas -strict -summary -kubernetes-version 1.35.0; done
+  rules:
+    - changes:
+        - clusters/jrevillard-forge/**
+        - overlays/jrevillard-forge/**
+
+dry-run:minikube/dev:
+  extends: .validate-base
+  stage: dry-run
+  image: alpine:3.20
+  before_script:
+    - !reference [.kustomize-tools, before_script]
+    - !reference [.flux-schemas, before_script]
+  script:
+    # alpine:3.20 WORKDIR is /, and the docker executor does not
+    # guarantee a project-root CWD for `script:` even though sources
+    # are mounted at $CI_PROJECT_DIR. cd explicitly so kustomize's
+    # relative path resolves under the checkout, not /.
+    #
+    # set -o pipefail is required so a kustomize render error fails
+    # the job. Without it, kubeconform's exit 0 would mask the
+    # upstream failure and the pipeline would pass with the wrong tree.
+    - cd "${CI_PROJECT_DIR:-.}"
+    - set -euo pipefail
+    # Render the kustomize-style entry point at clusters/minikube/,
+    # which transitively references clusters/minikube/flux-system/
+    # via its `resources:` list. The Flux CRD schemas (HelmRelease,
+    # GitRepository, Kustomization) are loaded by .flux-schemas into
+    # /tmp/flux-schemas; kubeconform resolves them via
+    # -schema-location. -ignore-missing-schemas is kept for
+    # forward-compat (any new flux CRD added without a schema here
+    # still passes the job; a follow-up MR should add the schema).
+    - kustomize build clusters/minikube | kubeconform -schema-location default -schema-location '/tmp/flux-schemas/{{ .ResourceKind }}-{{ .Group }}-{{ .ResourceAPIVersion }}.json' -ignore-missing-schemas -summary -kubernetes-version 1.33.0
+  rules:
+    # Narrow the .validate-base path scope so changes to other
+    # overlay paths (e.g. el-salvador) do not retrigger this
+    # cluster-specific job.
+    - changes:
+        - clusters/minikube/**
+        - overlays/minikube/dev/**
+
+.deploy-base:
+  extends: .validate-base
+  stage: deploy
+  # alpine:3.20 with /bin/sh: the kubectl images we tried (registry.k8s.io,
+  # rancher/kubectl, bitnami) are no-shell images with kubectl as
+  # ENTRYPOINT. Even with an entrypoint override to /bin/sh, the
+  # container has no shell binary to start with ("stat /bin/sh: no
+  # such file or directory" at OCI runtime create). alpine:3.20 is
+  # the smallest reliable base for an echo-only job. The kubectl
+  # binary itself is not needed for the deploy script.
+  #
+  # The deploy script is echo-only by design: actual cluster reconcile
+  # is Flux async after the MR merges (the GitLab Agent gitops module
+  # installs Flux, Flux reads the repo, Flux applies the manifests).
+  # The deploy job here gates the Protected Environment approval
+  # workflow; teardown in .post marks the deploy as stopped in the
+  # GitLab Environments UI so the lifecycle of each reconcile cycle
+  # is auditable. Neither job talks to a cluster directly — CI runners
+  # don't have kubeconfig credentials for the minikube cluster.
+  image: alpine:3.20
+  script:
+    # Use single quotes to avoid YAML interpreting `"foo: bar"` as a
+    # flow-style mapping (colon inside a double-quoted string trips
+    # some YAML parsers into mapping mode, which GitLab rejects).
+    - echo 'Production gate — this job is a no-op. The Flux GitOps engine reconciles asynchronously after the merge.'
+    - echo 'The job exists ONLY to trigger the Protected Environment approval workflow.'
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+    - if: $CI_PIPELINE_SOURCE == "push"
+  when: manual
+
+deploy:minikube-dev:
+  extends: .deploy-base
+  environment:
+    name: minikube/dev
+    on_stop: teardown:minikube-dev
+
+teardown:minikube-dev:
+  extends: .deploy-base
+  stage: .post
+  environment:
+    name: minikube/dev
+    action: stop
+  needs:
+    - job: deploy:minikube-dev
+  when: always
+  allow_failure: true

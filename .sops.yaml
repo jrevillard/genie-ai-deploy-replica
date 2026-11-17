@@ -1,0 +1,41 @@
+# SOPS encryption rules for the genie-ai-deploy repo.
+#
+# Each rule binds a path pattern (where to encrypt) to the age public key of
+# the cluster that will decrypt it. Operators add a new rule per
+# cluster once that cluster's GitLab Agent is registered; they only need to
+# generate one age keypair per cluster.
+#
+# Operator bootstrap for production use (see README.md
+# "Onboard a new cluster" + scripts/sops-genkey.sh):
+#   1. Run `./scripts/sops-genkey.sh <cluster>` — generates sops/<cluster>.age
+#      (private, never commit) + sops/<cluster>.age.pub, and prints the
+#      one-liner that replaces the placeholder below.
+#   2. Run `./scripts/sops-install-cluster-secret.sh <cluster>` to push
+#      the private key onto the cluster.
+#   3. sops-genkey.sh also auto-encrypts every
+#      overlays/<cluster>/**/secrets.template.yaml in place into
+#      secrets.sops.yaml. Commit the resulting .sops.yaml updates.
+#
+# NO bootstrap test key is committed here. Earlier versions shipped a
+# throwaway age keypair for the seed commit; the private half was never
+# written under sops/ and the encrypted secrets.sops.yaml was therefore
+# permanently locked. The plaintext template + first-run encryption is
+# the fix.
+creation_rules:
+  - path_regex: overlays/minikube/.*/secrets\.sops\.yaml$
+    # REPLACE WITH sops/minikube.age.pub BEFORE running sops encrypt.
+    # An empty `age:` would let `sops encrypt` write an un-decryptable
+    # file (no recipient = no way to recover the data), so sops-genkey.sh
+    # refuses to encrypt any overlay under this rule until you do.
+    age: "REPLACE_WITH_sops_minikube.age.pub"
+  - path_regex: overlays/jrevillard-laptop/.*/secrets\.sops\.yaml$
+    # Same rule for jrevillard's local laptop cluster. Replace
+    # with the public half of the jrevillard-laptop age keypair at
+    # first operator bootstrap (./scripts/sops-genkey.sh does it).
+    age: "age194rvxkkrj3mvzjr8j0wg58lcut9y20xmz30tmja7j6lkn7ag5afqwtl078"
+  - path_regex: overlays/jrevillard-forge/.*/secrets\.sops\.yaml$
+    # Public half of the jrevillard-forge age keypair. The private half
+    # lives only on the operator's machine (sops/.gitignore); rotate by
+    # regenerating the keypair, re-encrypting secrets.sops.yaml and
+    # re-running scripts/sops-install-cluster-secret.sh.
+    age: "age1qz4acdqwl37qusu26y3qykkq68phcymgulnwd96chhvm6mqqqsuslpzd4m"
