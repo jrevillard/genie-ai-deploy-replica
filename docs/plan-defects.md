@@ -78,6 +78,11 @@ install fluxcd/tap/flux` or the equivalent in the prerequisites list.
 inconsistent with the value it describes and historically caused the
 C1 bug. Change the comment to underscore to match.
 
+**Resolved.** The minikube venue is gone, so its creation rule is gone with
+it — and the guard that was supposed to catch an unsubstituted placeholder
+had a slash where the value has an underscore, so it never matched. The
+pattern is fixed (`REPLACE_WITH_sops_`) and the guard now fails the lint.
+
 ### P11
 docs/deploy/CONTRIBUTING.md:11: nit: "Edit the copies (HelmRelease values,
 secrets reference, hostnames)" does not enumerate the fields that MUST

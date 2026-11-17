@@ -60,8 +60,8 @@ done < <(find .gitlab/agents -name config.yaml)
 #    placeholder in place; sops encrypt then either fails (empty age:)
 #    or encrypts against the placeholder string, producing a file the
 #    cluster cannot decrypt. Fail CI in that case.
-if [ -f .sops.yaml ] && grep -E -q '^[[:space:]]*age:[[:space:]]*"REPLACE_WITH_sops/' .sops.yaml; then
-  echo ".sops.yaml still contains an unsubstituted REPLACE_WITH_sops/<cluster>.age.pub placeholder"
+if [ -f .sops.yaml ] && grep -E -q '^[[:space:]]*age:[[:space:]]*"REPLACE_WITH_sops_' .sops.yaml; then
+  echo ".sops.yaml still contains an unsubstituted REPLACE_WITH_sops_<cluster>.age.pub placeholder"
   echo "Run ./scripts/sops-genkey.sh <cluster> to generate + substitute the per-cluster pub key."
   fail=1
 fi

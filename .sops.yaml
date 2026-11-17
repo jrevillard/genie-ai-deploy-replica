@@ -22,12 +22,6 @@
 # permanently locked. The plaintext template + first-run encryption is
 # the fix.
 creation_rules:
-  - path_regex: overlays/minikube/.*/secrets\.sops\.yaml$
-    # REPLACE WITH sops/minikube.age.pub BEFORE running sops encrypt.
-    # An empty `age:` would let `sops encrypt` write an un-decryptable
-    # file (no recipient = no way to recover the data), so sops-genkey.sh
-    # refuses to encrypt any overlay under this rule until you do.
-    age: "REPLACE_WITH_sops_minikube.age.pub"
   - path_regex: overlays/jrevillard-laptop/.*/secrets\.sops\.yaml$
     # Same rule for jrevillard's local laptop cluster. Replace
     # with the public half of the jrevillard-laptop age keypair at
