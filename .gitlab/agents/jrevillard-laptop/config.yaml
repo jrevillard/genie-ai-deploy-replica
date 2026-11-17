@@ -1,0 +1,27 @@
+# GitLab Agent for Kubernetes — installed in jrevillard's local minikube
+# cluster (laptop dev). Reconciles overlays/jrevillard-laptop/** into
+# the cluster via the bundled Flux gitops module. The Agent uses its
+# project-bound token to fetch this file; no GitRepository secretRef is
+# needed.
+#
+# Note: clusters/<cluster>/flux-system/ is NOT reconciled by this Agent
+# (Flux itself is the gateway chicken-and-egg). The flux-system subtree
+# is applied manually once after the Agent is installed.
+#
+# Operators see this file live at .gitlab/agents/jrevillard-laptop/config.yaml
+# on the default branch; the Agent reloads it when the SHA changes.
+gitops:
+  manifest_projects:
+    - id: "un/itu/genie-ai-deploy"
+      default_namespace: "flux-system"
+      paths:
+        - glob: "overlays/jrevillard-laptop/**/*.{yaml,yml}"
+      reconcile_timeout: 360s
+      # prune: false is the safe default. A `git rm` on an overlay file
+      # would otherwise delete the corresponding K8s resource on the next
+      # reconcile (within 60s), with no operator confirmation. To opt a
+      # specific resource into pruning, set its `metadata.annotations` to
+      #   fluxcd.toolkit.fluxcd.io/prune: "enabled"
+      # in the manifest itself.
+      prune: false
+      retry_interval: 2m

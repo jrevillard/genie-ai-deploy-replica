@@ -1,0 +1,17 @@
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: clusters-jrevillard-laptop
+  namespace: flux-system
+spec:
+  interval: 10m0s
+  sourceRef:
+    kind: GitRepository
+    name: genie-ai-deploy
+  # This subtree holds the GitRepository that points at THIS repo. Applying
+  # it from the repo itself keeps the source definition in git instead of
+  # leaving it as cluster state nobody can reproduce.
+  path: ./clusters/jrevillard-laptop
+  prune: true
+  wait: true
+  timeout: 5m0s

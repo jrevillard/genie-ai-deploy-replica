@@ -1,0 +1,16 @@
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: overlay-jrevillard-laptop-dev
+  namespace: flux-system
+spec:
+  interval: 10m0s
+  sourceRef:
+    kind: GitRepository
+    name: genie-ai-deploy
+  # The per-cluster overlay: the public values ConfigMap, the SealedSecrets,
+  # the chart GitRepository and the HelmRelease that installs GENIE.
+  path: ./overlays/jrevillard-laptop/dev
+  prune: true
+  wait: true
+  timeout: 5m0s

@@ -1,0 +1,84 @@
+# Mail sink for the forge cluster.
+#
+# The chart's Keycloak convergence sets `verifyEmail` and
+# `resetPasswordAllowed` to the Compose default (true) and refuses to
+# render them without a mail server. The forge has no mail server, and
+# pointing the realm at a hostname that answers nothing would leave the
+# registration flow showing "check your email" forever — so this sink
+# catches the mail instead of dropping it, which makes both flows
+# testable: the UI on 8025 shows the message Keycloak sent.
+#
+# It lives in the overlay, not the chart: Compose has no equivalent, and
+# a production deployment names its own relay.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: mailpit
+  namespace: genieai
+  labels:
+    app.kubernetes.io/name: mailpit
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: mailpit
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: mailpit
+    spec:
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        runAsGroup: 1000
+        fsGroup: 1000
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: mailpit
+          image: axllent/mailpit:v1.21.8
+          args: ["--smtp", "0.0.0.0:1025", "--listen", "0.0.0.0:8025"]
+          ports:
+            - name: smtp
+              containerPort: 1025
+            - name: http
+              containerPort: 8025
+          readinessProbe:
+            httpGet: { path: /readyz, port: http }
+            initialDelaySeconds: 3
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+          volumeMounts:
+            - name: data
+              mountPath: /data
+            # The inbox database lands in /tmp (mailpit's default), which
+            # a read-only root filesystem cannot write — without this
+            # mount the container crash-loops opening its inbox DB.
+            - name: tmp
+              mountPath: /tmp
+      volumes:
+        - name: data
+          emptyDir: {}
+        - name: tmp
+          emptyDir: {}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: mailpit
+  namespace: genieai
+  labels:
+    app.kubernetes.io/name: mailpit
+spec:
+  selector:
+    app.kubernetes.io/name: mailpit
+  ports:
+    - name: smtp
+      port: 1025
+      targetPort: smtp
+    - name: http
+      port: 8025
+      targetPort: http

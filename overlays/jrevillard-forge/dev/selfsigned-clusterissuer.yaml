@@ -1,0 +1,17 @@
+apiVersion: cert-manager.io/v1
+kind: ClusterIssuer
+metadata:
+  # cert-manager is namespaced (cert-manager namespace), but a
+  # ClusterIssuer is cluster-scoped and the kustomization's `namespace`
+  # field does not move it; the label below still applies.
+  name: selfsigned
+  labels:
+    # See values.yaml: the chart's Certificate issuerName is "selfsigned"
+    # on this overlay; the issuer itself lives off-chart, HERE, because a
+    # cluster-scoped trust root is a per-cluster decision, not a chart
+    # default. It was applied manually during the first bring-up and lost
+    # in the post-rebuild cleanup cycles — declared in git now so the
+    # subtree reconciles it like everything else.
+    app.kubernetes.io/managed-by: flux
+spec:
+  selfSigned: {}

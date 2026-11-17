@@ -1,0 +1,72 @@
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: genieai
+  namespace: flux-system
+spec:
+  # A fresh cluster pulls ~20 GB of images (the reranker alone is 6.8 GB)
+  # from the registry at the registry's speed — the first install on a
+  # rebuilt cluster took 18 minutes, most of it image pulls, and the
+  # 15-minute bound killed the install with "context deadline exceeded"
+  # while every pod was still pulling. The bound has to cover a cold pull,
+  # not just the reconciliation.
+  timeout: 60m
+  interval: 10m0s
+  chart:
+    spec:
+      # The chart lives under charts/genieai-umbrella/ in the genie-ai
+      # repo, not at the root. Without the prefix the helm-controller
+      # looks for <artifact>/genieai-umbrella/ and fails with
+      # 'invalid chart reference: no such file or directory'.
+      chart: charts/genieai-umbrella
+      version: "0.2.177"
+      sourceRef:
+        kind: GitRepository
+        name: genie-ai
+        namespace: flux-system
+  releaseName: genieai
+  targetNamespace: genieai
+  install:
+    # The chart's pre-upgrade and pre-install hooks run jobs that target
+    # the release namespace, but do NOT create it. Without createNamespace
+    # the install fails with `namespaces "X" not found` at the first hook.
+    # Documented in charts/genieai-umbrella/README.md ("Quickstart").
+    createNamespace: true
+    # Bumped to 900s to match upgrade.timeout. The 5m helm-controller
+    # default is too short for this chart: 8 services + 3 operator-managed
+    # CRDs (Keycloak, Arango, CNPG) need to reconcile before the install
+    # can report Done — 5m was exceeded on this cluster, so the bound is
+    # a measured requirement, not a guess.
+    # Raised further to 45m: on a REBUILT cluster the install also pulls
+    # every image (~20 GB) before the pods can start, and the pull alone
+    # outran the 15-minute bound.
+    timeout: 2700s
+    remediation:
+      retries: 3
+  upgrade:
+    cleanupOnFail: true
+    # Bounds the kcc convergence hook: worst case is
+    # (backoffLimit + 1) x (availability check + import). Never measured
+    # yet — revise after the first functional identity install.
+    timeout: 900s
+    remediation:
+      retries: 3
+  valuesFrom:
+    # The ConfigMap owns EVERY value this overlay carries — clusterProfile,
+    # namespace, the per-cluster overrides, all of it. There is no inline
+    # `values:` block (see below), so the ConfigMap is the single source.
+    #
+    # No Secret here: this overlay's secrets are the SealedSecrets
+    # under secrets/, which the chart consumes through its own
+    # envSecrets rows — not through a valuesFrom Secret.
+    - name: genieai-laptop-public
+      kind: ConfigMap
+  # No inline `values:` block: this overlay needs no chart-wide switch.
+  # `data.keycloak.failOnPlaceholderSecrets` stays at the chart's
+  # default (true), and the render passes with it ON — the overlay
+  # declares all three client secrets as non-placeholder values and
+  # all five convergence `envSecrets` rows, so nothing is left
+  # unresolved. Switching the guard off bought nothing and cost the
+  # second half of it: the check that fails the render when the realm
+  # file carries a `$(env:VAR)` no envSecret row resolves (kcc would
+  # then fail at import time with an opaque parse error).

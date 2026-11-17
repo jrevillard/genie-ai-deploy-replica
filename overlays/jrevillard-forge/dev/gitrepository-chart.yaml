@@ -1,0 +1,25 @@
+apiVersion: source.toolkit.fluxcd.io/v1
+kind: GitRepository
+metadata:
+  name: genie-ai
+  namespace: flux-system
+spec:
+  interval: 1m0s
+  url: https://opensource.unicc.org/un/itu/genie-ai.git
+  ref:
+    # Track the branch tip, not a commit pin: a pin needs a manual bump
+    # in this file after every chart push, and a lagging pin renders an
+    # old chart while the developer thinks they are iterating. The
+    # branch ref polls the tip every 1m and picks up new pushes
+    # automatically. Trade-off: a broken commit lands in the cluster
+    # within 1m, no gate. Acceptable for dev clusters (minikube, laptop,
+    # forge); for prod, gate at the merge-to-main step.
+    branch: main
+  # Credentials: the same Personal Access Token the deploy repo's own
+  # GitRepository uses (the `flux-git-auth` Secret). The GitLab Agent
+  # path works too, but it makes the forge cluster depend on the
+  # kas tunnel — which sits behind a Cloudflare WAF that intermittently
+  # blocks the gRPC upgrade. One PAT for both repositories keeps the
+  # forge reproducible.
+  secretRef:
+    name: flux-git-auth

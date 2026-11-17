@@ -1,0 +1,22 @@
+apiVersion: source.toolkit.fluxcd.io/v1
+kind: GitRepository
+metadata:
+  name: genie-ai-deploy
+  namespace: flux-system
+spec:
+  interval: 1m0s
+  url: https://opensource.unicc.org/un/itu/genie-ai-deploy.git
+  ref:
+    branch: feat/deploy-repo
+  # When the GitLab Agent is connected, the `gitops` module reads the
+  # repo on the cluster's behalf and no secretRef is needed. Without
+  # the Agent (manual install path, or Cloudflare WAF blocking the
+  # kas tunnel), the cluster's source-controller needs its own
+  # credentials. Point at a Secret of type Opaque with two keys
+  # (`username` + `password`); the password is a GitLab Personal
+  # Access Token with `read_repository` scope. Apply with
+  #   kubectl create secret generic flux-git-auth -n flux-system \
+  #     --from-literal=username=oauth2 --from-literal=password=<token>
+  # then `kubectl apply` this file.
+  secretRef:
+    name: flux-git-auth

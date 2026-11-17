@@ -1,0 +1,32 @@
+# Environment namespace, owned by this Kustomization (NOT by the
+# genieai-umbrella Helm chart). A chart-owned Namespace is deleted by
+# helm's uninstall remediation on every failed install, cascading away
+# the SealedSecrets, the per-environment kube-arangodb operator and
+# every PVC — and deadlocking this Kustomization, which cannot apply
+# SealedSecrets into a terminating namespace. Listed FIRST so the
+# namespace exists before the resources that target it.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: genieai
+  labels:
+    app.kubernetes.io/part-of: genieai
+    # The profile the release renders (values.yaml `clusterProfile`).
+    # The chart does NOT write this label — it never renders the
+    # Namespace — and its pre-upgrade drift hook READS it to detect a
+    # profile change between the environment and the release. Keep the
+    # two in sync: this label is the environment's side of that pair.
+    genieai.io/cluster-profile: dev
+    # Pod Security Standards at the namespace level. `baseline` (not
+    # `restricted`) because nginx and frontend run with a root-default
+    # image USER and write to root-owned paths at startup; `restricted`
+    # rejects `runAsNonRoot: false`. Rebuild those images non-root to
+    # flip to `restricted`. Versions pinned to the cluster's k8s version
+    # (k3s v1.35.9): `latest` silently changes the policy across cluster
+    # upgrades and may start rejecting pods that previously scheduled.
+    pod-security.kubernetes.io/enforce: baseline
+    pod-security.kubernetes.io/enforce-version: v1.35
+    pod-security.kubernetes.io/audit: baseline
+    pod-security.kubernetes.io/audit-version: v1.35
+    pod-security.kubernetes.io/warn: baseline
+    pod-security.kubernetes.io/warn-version: v1.35

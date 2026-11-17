@@ -1,0 +1,21 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+# Lists the resources that belong to the jrevillard-forge cluster subtree.
+# The Kustomization manifest that the kustomize-controller actually
+# reconciles lives in flux-system/ and references this directory via
+# `path: ./clusters/jrevillard-forge`; this file exists for `flux build
+# kustomization` to be able to render the subtree as a unit.
+resources:
+  - flux-system
+  - flux-kustomization.yaml
+# Defence-in-depth: pin every resource this subtree produces into
+# flux-system and tag with cluster=jrevillard-forge so a sibling subtree
+# that drops an unnamespaced resource at the same path level cannot
+# land in `default` by accident.
+namespace: flux-system
+# `labels` replaces the deprecated `commonLabels` (warning in
+# kustomize v5.5.0). Same effect: every resource gets cluster=jrevillard-forge.
+labels:
+  - includeSelectors: false
+    pairs:
+      cluster: jrevillard-forge

@@ -1,0 +1,40 @@
+# Helm indexes for the three observability stack operators. One
+# HelmRepository per chart source — a single HelmRepository can only
+# serve a single URL, and the three operators ship from three
+# independent upstream indexes.
+#
+# These CRDs (vmoperator CRDs for VMSingle/VLSingle/VTSingle/
+# VMServiceScrape; opentelemetry-operator CRDs for OpenTelemetryCollector;
+# grafana-operator CRDs for Grafana/GrafanaDatasource/GrafanaDashboard/
+# GrafanaAlertRule) are installed into the cluster by the chart that
+# renders the corresponding HelmRelease. The chart does NOT install the
+# operators — they are cluster bootstrap prerequisites, same posture as
+# CNPG / kube-arangodb / sealed-secrets / keycloak-operator (see
+# charts/genieai-umbrella/README.md "Cluster prerequisites").
+---
+apiVersion: source.toolkit.fluxcd.io/v1
+kind: HelmRepository
+metadata:
+  name: vm
+  namespace: flux-system
+spec:
+  interval: 5m0s
+  url: https://victoriametrics.github.io/helm-charts
+---
+apiVersion: source.toolkit.fluxcd.io/v1
+kind: HelmRepository
+metadata:
+  name: opentelemetry
+  namespace: flux-system
+spec:
+  interval: 5m0s
+  url: https://open-telemetry.github.io/opentelemetry-helm-charts
+---
+apiVersion: source.toolkit.fluxcd.io/v1
+kind: HelmRepository
+metadata:
+  name: grafana
+  namespace: flux-system
+spec:
+  interval: 5m0s
+  url: https://grafana.github.io/helm-charts

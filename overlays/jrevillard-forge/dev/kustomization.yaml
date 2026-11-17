@@ -1,0 +1,53 @@
+# Explicit resource list.
+#
+# NO SOPS here, on purpose: the forge overlay's secrets are the
+# SealedSecrets under secrets/ (encrypted against the cluster's
+# sealed-secrets key), and the public values ride the plain ConfigMap
+# (values.yaml). The SOPS pair (secrets.template.yaml /
+# secrets.sops.yaml, encrypted against the cluster's age key) is
+# deliberately NOT wired into this kustomization and the HelmRelease
+# reads no valuesFrom Secret — same wiring decision as the laptop
+# overlay; sops-genkey.sh keeps the pair current so a future switch to
+# SOPS-fed values stays a resources-list change.
+resources:
+  - namespace-genieai.yaml
+  - selfsigned-clusterissuer.yaml
+  - mailpit.yaml
+  - gitrepository-chart.yaml
+  - helmrepository-arango.yaml
+  - helmrepository-jetstack.yaml
+  - values.yaml
+  - helmrelease.yaml
+  - helmrelease-kube-arangodb.yaml
+  - helmrelease-cert-manager.yaml
+  # The observability operators (VictoriaMetrics, OpenTelemetry,
+  # Grafana) are NOT installed here: with the telemetry tiers off the
+  # chart renders no CR for them to reconcile, and each operator holds
+  # dozens of watches that cost the API server a table rescan per
+  # watch - on a node this size that is what keeps the control plane
+  # from answering fast enough. Re-add them with the tiers they serve.
+  # SealedSecrets — materialized by the sealed-secrets controller
+  # (installed cluster-prereq). Plaintext values were generated
+  # locally with throwaway dev passwords and encrypted via
+  # `kubeseal --controller-namespace=sealed-secrets
+  # --controller-name=sealed-secrets-controller`. The plaintext NEVER
+  # touched git or any remote — only the encrypted spec.encryptedData
+  # blocks below are committed. The controller decrypts at apply time
+  # and produces a normal K8s Secret in the genieai namespace.
+  - secrets/arango-root-secret.yaml
+  - secrets/arango-jwt-secret.yaml
+  - secrets/keycloak-admin-credentials.yaml
+  - secrets/keycloak-db-credentials.yaml
+  - secrets/keycloak-proxy-client-secret.yaml
+  - secrets/kc-dataprep-client-secret.yaml
+  - secrets/kc-grafana-client-secret.yaml
+  - secrets/translation-cache-password.yaml
+  - secrets/keycloak-convergence-credentials.yaml
+  - secrets/vllm-api-key.yaml
+  # The realm import carries the okf-server client secret as an
+  # $(env:KC_OKF_SERVER_CLIENT_SECRET) placeholder (charts/
+  # genieai-umbrella/templates/data/keycloak-convergence-job.yaml marks it
+  # a required part of the sealed-secret set, whatever the OKF tier's
+  # enabled state) — without this Secret the kcc convergence hook dies
+  # on the unresolved variable and the whole install fails.
+  - secrets/okf-server-client-secret.yaml
