@@ -182,9 +182,13 @@ dry-run:jrevillard-laptop/dev:
     # broken overlay (a resource missing from the resources list, a
     # mistyped field) reached the cluster through Flux and failed there,
     # with the cluster as the first place it was ever parsed.
+    # The cluster bootstrap subtree is rendered too — it holds the
+    # GitRepository and the Flux Kustomizations an operator applies by
+    # hand on first bootstrap. Without it, a broken bootstrap reached
+    # the cluster by hand, where nothing parses it.
     - cd "${CI_PROJECT_DIR:-.}"
     - set -euo pipefail
-    - kustomize build overlays/jrevillard-laptop/dev | kubeconform -schema-location default -schema-location '/tmp/flux-schemas/{{ .ResourceKind }}-{{ .Group }}-{{ .ResourceAPIVersion }}.json' -ignore-missing-schemas -summary -kubernetes-version 1.33.0
+    - for t in clusters/jrevillard-laptop overlays/jrevillard-laptop/dev; do kustomize build "$t" | kubeconform -schema-location default -schema-location '/tmp/flux-schemas/{{ .ResourceKind }}-{{ .Group }}-{{ .ResourceAPIVersion }}.json' -ignore-missing-schemas -summary -kubernetes-version 1.33.0; done
   rules:
     - changes:
         - clusters/jrevillard-laptop/**
@@ -215,41 +219,6 @@ dry-run:jrevillard-forge/dev:
         - clusters/jrevillard-forge/**
         - overlays/jrevillard-forge/**
 
-dry-run:minikube/dev:
-  extends: .validate-base
-  stage: dry-run
-  image: alpine:3.20
-  before_script:
-    - !reference [.kustomize-tools, before_script]
-    - !reference [.flux-schemas, before_script]
-  script:
-    # alpine:3.20 WORKDIR is /, and the docker executor does not
-    # guarantee a project-root CWD for `script:` even though sources
-    # are mounted at $CI_PROJECT_DIR. cd explicitly so kustomize's
-    # relative path resolves under the checkout, not /.
-    #
-    # set -o pipefail is required so a kustomize render error fails
-    # the job. Without it, kubeconform's exit 0 would mask the
-    # upstream failure and the pipeline would pass with the wrong tree.
-    - cd "${CI_PROJECT_DIR:-.}"
-    - set -euo pipefail
-    # Render the kustomize-style entry point at clusters/minikube/,
-    # which transitively references clusters/minikube/flux-system/
-    # via its `resources:` list. The Flux CRD schemas (HelmRelease,
-    # GitRepository, Kustomization) are loaded by .flux-schemas into
-    # /tmp/flux-schemas; kubeconform resolves them via
-    # -schema-location. -ignore-missing-schemas is kept for
-    # forward-compat (any new flux CRD added without a schema here
-    # still passes the job; a follow-up MR should add the schema).
-    - kustomize build clusters/minikube | kubeconform -schema-location default -schema-location '/tmp/flux-schemas/{{ .ResourceKind }}-{{ .Group }}-{{ .ResourceAPIVersion }}.json' -ignore-missing-schemas -summary -kubernetes-version 1.33.0
-  rules:
-    # Narrow the .validate-base path scope so changes to other
-    # overlay paths (e.g. el-salvador) do not retrigger this
-    # cluster-specific job.
-    - changes:
-        - clusters/minikube/**
-        - overlays/minikube/dev/**
-
 .deploy-base:
   extends: .validate-base
   stage: deploy
@@ -268,7 +237,7 @@ dry-run:minikube/dev:
   # workflow; teardown in .post marks the deploy as stopped in the
   # GitLab Environments UI so the lifecycle of each reconcile cycle
   # is auditable. Neither job talks to a cluster directly — CI runners
-  # don't have kubeconfig credentials for the minikube cluster.
+  # don't have kubeconfig credentials for the cluster.
   image: alpine:3.20
   script:
     # Use single quotes to avoid YAML interpreting `"foo: bar"` as a
@@ -281,19 +250,19 @@ dry-run:minikube/dev:
     - if: $CI_PIPELINE_SOURCE == "push"
   when: manual
 
-deploy:minikube-dev:
+deploy:venue:
   extends: .deploy-base
   environment:
-    name: minikube/dev
-    on_stop: teardown:minikube-dev
+    name: deploy
+    on_stop: teardown:venue
 
-teardown:minikube-dev:
+teardown:venue:
   extends: .deploy-base
   stage: .post
   environment:
-    name: minikube/dev
+    name: deploy
     action: stop
   needs:
-    - job: deploy:minikube-dev
+    - job: deploy:venue
   when: always
   allow_failure: true

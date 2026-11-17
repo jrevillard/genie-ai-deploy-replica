@@ -105,6 +105,10 @@ release never installs, with no message naming a namespace. Put the
 values Secret in `flux-system` (next to the HelmRelease that reads it,
 like the laptop overlay's ConfigMap).
 
+**Obsolete — the subject is gone.** The generic minikube venue was
+deleted (commit `298762b`); the files this finding names no longer
+exist, so there is nothing left to fix here.
+
 ### P15
 clusters/minikube/flux-system/kustomization.yaml:16: minor: the minikube
 cluster subtree renders only `gitrepository.yaml` — unlike the laptop
@@ -120,6 +124,10 @@ overlay's `kustomization.yaml`, and a `kustomize build
 overlays/minikube/dev` step to the dry-run job — after P16 and P17, so
 the overlay is not wired while it carries placeholder secrets.
 
+**Obsolete — the subject is gone.** The generic minikube venue was
+deleted (commit `298762b`); the files this finding names no longer
+exist, so there is nothing left to fix here.
+
 ### P16
 overlays/minikube/dev/secrets.template.yaml:1: minor: the plaintext seed
 is committed next to the encrypted `secrets.sops.yaml` that
@@ -132,12 +140,20 @@ Keep the plaintext seed out of the apply path: exclude it from the
 Agent's glob, or have the script delete it once encrypted (the ci-lint
 comment already assumes it is gone).
 
+**Obsolete — the subject is gone.** The generic minikube venue was
+deleted (commit `298762b`); the files this finding names no longer
+exist, so there is nothing left to fix here.
+
 ### P17
 overlays/minikube/dev/secrets.template.yaml:26: minor: the values Secret
 sets `data.keycloak.clientSecret` (singular) — the chart reads
 `data.keycloak.clientSecrets.proxyClient` / `.dataprep` / `.grafana`, and
 the placeholder guard checks those. The template's key is read by
 nothing. Rename it to the keys the chart reads.
+
+**Obsolete — the subject is gone.** The generic minikube venue was
+deleted (commit `298762b`); the files this finding names no longer
+exist, so there is nothing left to fix here.
 
 ### P18
 overlays/minikube/dev/helmrelease.yaml:66: info: the template overlay
@@ -148,3 +164,7 @@ something. The laptop overlay no longer needs the switch (its render
 passes with the guard on). Decide what a template overlay should do with
 placeholders: either keep the guard on and let the render fail until the
 operator fills the secrets in, or state why the guard may not.
+
+**Obsolete — the subject is gone.** The generic minikube venue was
+deleted (commit `298762b`); the files this finding names no longer
+exist, so there is nothing left to fix here.
