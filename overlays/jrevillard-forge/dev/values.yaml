@@ -192,22 +192,20 @@ data:
       # weights. This node has no GPU and every model call goes to the
       # external GPU API below, so the CUDA stack was dead weight: the
       # reranker alone was 6.8 GB of it. The retriever's slim variant is
-      # pinned here for the same reason (it calls the remote embedding
+      # selected here for the same reason (it calls the remote embedding
       # endpoint, which this topology configures).
       #
       # The dataprep's slim variant delegates the document conversion to
       # the GPU API's docling-serve (`opea.gpu.paths.docling` below — the
       # GPU node serves it: POST /docling/v1/convert/file answers 200
       # there), so it carries no local converter and no OCR model.
-      reranker:
-        image:
-          tag: main-slim
-      retriever:
-        image:
-          tag: main-slim
-      dataprep:
-        image:
-          tag: main-slim
+      #
+      # The suffix rides on the VERSION tag: the chart's `imageTag` (unset
+      # = "main") plus this suffix = "main-slim", the tag the CI promotes
+      # the slim build of the branch to. The suffix applies to the three
+      # model-serving images only — the other OPEA images have no model
+      # stack, and the upstream ones are not built here.
+      imageTagSuffix: "-slim"
       # OPEA orchestrator tier on the external GPU API (10.0.0.110,
       # published publicly as ai.assembly.govstack.global:444) — same
       # remote-GPU mode as the compose path. vllm-api-key carries both
