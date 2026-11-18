@@ -187,6 +187,23 @@ data:
           requests: { cpu: 50m, memory: 64Mi }
           limits: { cpu: 250m, memory: 512Mi }
     opea:
+      # The slim image variants (issue #2000): the same service code, with
+      # NO model stack in the image — no torch, no CUDA wheels, no local
+      # weights. This node has no GPU and every model call goes to the
+      # external GPU API below, so the CUDA stack was dead weight: the
+      # reranker alone was 6.8 GB of it. The retriever's slim variant is
+      # pinned here for the same reason (it calls the remote embedding
+      # endpoint, which this topology configures).
+      #
+      # The DATAPREP is NOT pinned yet: its slim variant delegates the
+      # document conversion to a remote docling-serve, and the GPU node
+      # does not serve one today. Pin it when it does.
+      reranker:
+        image:
+          tag: main-slim
+      retriever:
+        image:
+          tag: main-slim
       # OPEA orchestrator tier on the external GPU API (10.0.0.110,
       # published publicly as ai.assembly.govstack.global:444) — same
       # remote-GPU mode as the compose path. vllm-api-key carries both

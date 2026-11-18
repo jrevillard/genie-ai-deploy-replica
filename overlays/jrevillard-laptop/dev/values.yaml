@@ -145,6 +145,20 @@ data:
         # opea.gpu.nodeHost below.
         opeaHost: "chatqna.genieai.svc.cluster.local"
     opea:
+      # The slim image variants (issue #2000): the same service code, with
+      # NO model stack in the image — no torch, no CUDA wheels, no local
+      # weights. This cluster has no GPU and every model call goes to the
+      # external GPU API below, so the CUDA stack was dead weight.
+      #
+      # The DATAPREP is NOT pinned: its slim variant delegates the document
+      # conversion to a remote docling-serve, and the GPU node does not
+      # serve one today. Pin it when it does.
+      reranker:
+        image:
+          tag: main-slim
+      retriever:
+        image:
+          tag: main-slim
       # OPEA orchestrator tier on the external GPU API (10.0.0.110,
       # published publicly as ai.assembly.govstack.global:444) — same
       # remote-GPU mode as the compose path. vllm-api-key carries both
