@@ -220,6 +220,15 @@ data:
       arangodb:
         storageSize: 1Gi
       keycloak:
+        # Browser-reachable Keycloak base URL (the chart derives the
+        # backend's KEYCLOAK_PUBLIC_URL from it). The OAuth2 flow URLs the
+        # backend serves in /api-docs.json must be reachable by a browser:
+        # KEYCLOAK_URL alone carries the cluster-internal issuer
+        # (http://keycloak-service.genieai.svc.cluster.local:8080/auth), which
+        # a browser cannot resolve, and the HTTPS docs page cannot call it
+        # (mixed content). Same origin the frontend already uses
+        # (VUE_APP_KEYCLOAK_URL).
+        publicUrl: "https://genieai-forge.local:4443/auth"
         # Realm convergence (kcc Job, post-install/post-upgrade hook).
         # Real client secrets come from the SealedSecrets below via
         # envSecrets rows; the chart's render-time guard requires every
