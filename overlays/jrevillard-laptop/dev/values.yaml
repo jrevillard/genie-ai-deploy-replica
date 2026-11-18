@@ -145,6 +145,24 @@ data:
         # opea.gpu.nodeHost below.
         opeaHost: "chatqna.genieai.svc.cluster.local"
     opea:
+      # The slim image variants (issue #2000): the same service code, with
+      # NO model stack in the image — no torch, no CUDA wheels, no local
+      # weights. This cluster has no GPU and every model call goes to the
+      # external GPU API below, so the CUDA stack was dead weight.
+      #
+      # The dataprep's slim variant delegates the document conversion to
+      # the GPU API's docling-serve (`opea.gpu.paths.docling` below — the
+      # GPU node serves it: POST /docling/v1/convert/file answers 200
+      # there), so it carries no local converter and no OCR model.
+      reranker:
+        image:
+          tag: main-slim
+      retriever:
+        image:
+          tag: main-slim
+      dataprep:
+        image:
+          tag: main-slim
       # OPEA orchestrator tier on the external GPU API (10.0.0.110,
       # published publicly as ai.assembly.govstack.global:444) — same
       # remote-GPU mode as the compose path. vllm-api-key carries both
@@ -160,6 +178,14 @@ data:
         # model call times out under default-deny with no error.
         nodeHost: "https://ai.assembly.govstack.global:444"
         allowedCIDRs: ["49.13.243.43/32"]
+        paths:
+          # The docling path is OPT-IN in the chart (empty by default = the
+          # dataprep uses its in-process converter) — and the slim dataprep
+          # carries NO local converter, so this endpoint is not optional
+          # here: without it the slim dataprep refuses to start. The GPU
+          # node serves docling-serve on it (POST /docling/v1/convert/file
+          # answers 200 there, verified 2026-11-18).
+          docling: /docling
         # The GPU node serves a certificate signed by an internal CA the
         # pods' trust store does not carry, so model calls need
         # OPEA_SSL_SKIP_VERIFY=1. The chart defaults this to false and
