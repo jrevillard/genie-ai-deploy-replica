@@ -61,23 +61,6 @@ data:
       grafana:
         enabled: false
     imageRegistry: "registry.opensource.unicc.org/un/itu/genie-ai"
-    # The reranker is PINNED to the digest the node already has on disk.
-    # Its :main tag moved (a new 6.8 GB image) and this node's image
-    # device cannot hold the old AND the new one next to a fresh
-    # dataprep: the pull evicted pods and pushed the node into
-    # DiskPressure, which rejects every new pod on it. The tag+digest
-    # form pins the image to the digest already present (pullPolicy
-    # IfNotPresent -> no download), so the pod starts from the local
-    # content. Repointing the reranker becomes a separate, deliberate
-    # operation once the node has room (or once the image is slimmed:
-    # the model-serving images bake weights this venue never loads,
-    # every model call going to the external GPU API).
-    services:
-      reranker:
-        image:
-          repository: genie-ai-reranker
-          tag: "main@sha256:94614c9540c31fa6758f839a372fb28e67e29fe57a2d1ac22eef477d261159e2"
-          pullPolicy: IfNotPresent
     envoyGateway:
       enabled: true
     ingress:
