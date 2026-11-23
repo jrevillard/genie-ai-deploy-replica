@@ -54,10 +54,14 @@ data:
         # back off when the run ends; the revert restores the baseline
         # declared here.
         enabled: true
-        # 1Gi on the ramdisk class: the traces tier's claim must fit the
-        # node's tmpfs alongside everything else (the default 20Gi does
-        # not fit the 16Gi tmpfs).
+        # 1Gi: the traces tier's claim must fit the node's disk alongside
+        # everything else (the default 20Gi does not fit).
         storageSize: 1Gi
+        # NOT the ramdisk class: VictoriaTraces mmaps its index files and
+        # the tmpfs behind `ramdisk` refuses the mapping ("cannot mmap
+        # ... no such device"), so the pod crashloops on the tmpfs. The
+        # disk-backed default class it gets instead.
+        storageClassName: local-path
       metrics:
         enabled: false
       logs:
