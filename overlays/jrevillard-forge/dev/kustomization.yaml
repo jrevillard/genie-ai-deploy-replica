@@ -51,3 +51,7 @@ resources:
   # enabled state) — without this Secret the kcc convergence hook dies
   # on the unresolved variable and the whole install fails.
   - secrets/okf-server-client-secret.yaml
+  # The OKF tier's internal secret (okf-server <-> ragas-service). The
+  # umbrella's okf-server workload reads it (OKF_INTERNAL_SECRET /
+  # RAGAS_INTERNAL_SECRET); without the Secret the pod cannot start.
+  - secrets/okf-internal-secret.yaml
