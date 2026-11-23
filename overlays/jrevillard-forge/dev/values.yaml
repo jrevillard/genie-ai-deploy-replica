@@ -48,20 +48,7 @@ data:
     # them on only on a node with headroom.
     observability:
       traces:
-        # TEMPORARY (E01 run, issue #2118): the traces tier carries the
-        # anchor leg's chunk-level retrieval surface (M-1) — the
-        # reranker_selection spans the anchor harvests. It is switched
-        # back off when the run ends; the revert restores the baseline
-        # declared here.
-        enabled: true
-        # 1Gi: the traces tier's claim must fit the node's disk alongside
-        # everything else (the default 20Gi does not fit).
-        storageSize: 1Gi
-        # NOT the ramdisk class: VictoriaTraces mmaps its index files and
-        # the tmpfs behind `ramdisk` refuses the mapping ("cannot mmap
-        # ... no such device"), so the pod crashloops on the tmpfs. The
-        # disk-backed default class it gets instead.
-        storageClassName: local-path
+        enabled: false
       metrics:
         enabled: false
       logs:
