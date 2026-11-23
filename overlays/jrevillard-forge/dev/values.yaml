@@ -48,7 +48,16 @@ data:
     # them on only on a node with headroom.
     observability:
       traces:
-        enabled: false
+        # TEMPORARY (E01 run, issue #2118): the traces tier carries the
+        # anchor leg's chunk-level retrieval surface (M-1) — the
+        # reranker_selection spans the anchor harvests. It is switched
+        # back off when the run ends; the revert restores the baseline
+        # declared here.
+        enabled: true
+        # 1Gi on the ramdisk class: the traces tier's claim must fit the
+        # node's tmpfs alongside everything else (the default 20Gi does
+        # not fit the 16Gi tmpfs).
+        storageSize: 1Gi
       metrics:
         enabled: false
       logs:
