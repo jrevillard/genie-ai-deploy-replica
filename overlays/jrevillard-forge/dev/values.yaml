@@ -47,10 +47,34 @@ data:
     # collectors, scrapers and watchers this node cannot spare — turn
     # them on only on a node with headroom.
     observability:
+      # The telemetry tier is ON for good: the agentic path's live evidence
+      # (the agent.run span and its children in VictoriaTraces, the
+      # service_name series the Grafana dashboards discover) lives here,
+      # and a venue whose telemetry is off cannot show any of it.
+      #
+      # The storage class is local-path (persistent disk), NOT the
+      # ramdisk the data tier uses: the traces and the metrics series are
+      # worth keeping across a restart, and a tmpfs would spend the
+      # node's RAM on them.
+      #
+      # `fs.disableMmap` is REQUIRED with a host-path class: local-path
+      # is a hostPath, and VictoriaMetrics/VictoriaTraces panic in the
+      # storage layer when they memory-map their index files on it (the
+      # tier then crash-loops, and the telemetry is off in the worst way
+      # — a broken release). The chart exposes the flag per tier
+      # (`observability.<tier>.extraArgs`).
       traces:
-        enabled: false
+        enabled: true
+        storageClassName: local-path
+        storageSize: 5Gi
+        extraArgs:
+          fs.disableMmap: "true"
       metrics:
-        enabled: false
+        enabled: true
+        storageClassName: local-path
+        storageSize: 5Gi
+        extraArgs:
+          fs.disableMmap: "true"
       logs:
         # Off here as well: the filelog agent is a node-level DaemonSet
         # whose k8sattributes processor watches pods and namespaces at
@@ -59,7 +83,7 @@ data:
         enabled: false
         storageSize: 1Gi
       grafana:
-        enabled: false
+        enabled: true
     imageRegistry: "registry.opensource.unicc.org/un/itu/genie-ai"
     envoyGateway:
       enabled: true
