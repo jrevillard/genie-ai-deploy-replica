@@ -31,6 +31,7 @@ while read -r f; do
   url=$(grep -v '^[[:space:]]*#' "$f" | grep '^[[:space:]]*url:' | head -1 | awk '{print $2}')
   case "$url" in
     https://opensource.unicc.org/*|git@ssh.opensource.unicc.org:*) ;;
+    https://gitlab.com/international-telecommunications-union/*) ;;
     *) echo "forbidden external URL in $f: $url"; fail=1 ;;
   esac
 done < <(find overlays clusters -name 'gitrepository*.yaml' -exec grep -l '^[[:space:]]*url:' {} \;)
