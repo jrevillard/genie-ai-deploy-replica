@@ -20,7 +20,7 @@ spec:
       version: "0.2.201"
       sourceRef:
         kind: GitRepository
-        name: genie-ai
+        name: genie-ai-prd
         namespace: flux-system
   releaseName: genieai
   targetNamespace: genieai
