@@ -5,7 +5,7 @@ metadata:
   namespace: flux-system
 spec:
   interval: 1m0s
-  url: https://opensource.unicc.org/un/itu/genie-ai.git
+  url: https://gitlab.com/international-telecommunications-union/genie-ai.git
   ref:
     # Track the branch tip, not a commit pin: a pin needs a manual bump
     # in this file after every chart push, and a lagging pin renders an

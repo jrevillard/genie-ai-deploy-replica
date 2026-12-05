@@ -12,7 +12,7 @@
 # on the default branch; the Agent reloads it when the SHA changes.
 gitops:
   manifest_projects:
-    - id: "un/itu/genie-ai-deploy"
+    - id: "international-telecommunications-union/genie-ai-deploy"
       default_namespace: "flux-system"
       paths:
         - glob: "overlays/jrevillard-laptop/**/*.{yaml,yml}"

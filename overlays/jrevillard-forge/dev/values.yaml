@@ -14,9 +14,9 @@ data:
     # override the per-service image here:
     #   services:
     #     backend:
-    #       image: { repository: registry.opensource.unicc.org/un/itu/genie-ai/backend, tag: <ref>, pullPolicy: IfNotPresent }
+    #       image: { repository: registry.gitlab.com/international-telecommunications-union/genie-ai/backend, tag: <ref>, pullPolicy: IfNotPresent }
     #     frontend:
-    #       image: { repository: registry.opensource.unicc.org/un/itu/genie-ai/frontend, tag: <ref>, pullPolicy: IfNotPresent }
+    #       image: { repository: registry.gitlab.com/international-telecommunications-union/genie-ai/frontend, tag: <ref>, pullPolicy: IfNotPresent }
     # Flux picks up the change on its 10m interval (or force-reconcile
     # with `flux reconcile hr genieai -n flux-system`).
     #
@@ -60,7 +60,7 @@ data:
         storageSize: 1Gi
       grafana:
         enabled: false
-    imageRegistry: "registry.opensource.unicc.org/un/itu/genie-ai"
+    imageRegistry: "registry.gitlab.com/international-telecommunications-union/genie-ai"
     envoyGateway:
       enabled: true
     ingress:
