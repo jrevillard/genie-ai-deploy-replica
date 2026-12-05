@@ -71,8 +71,11 @@ data:
           fs.disableMmap: "true"
       grafana:
         enabled: true
-    imageRegistry: "registry.gitlab.com/international-telecommunications-union/genie-ai/tmp"
-    imageTag: "mr-938-e5049414"
+    imageRegistry: "registry.gitlab.com/international-telecommunications-union/genie-ai"
+    # The PROMOTED branch tag (the !938 promote lane publishes it on every
+    # prd push): feat-agentic-foundations-prd[-slim/-deep-agents/-<sha>] in
+    # the root namespace — the chart's suffix compose applies natively.
+    imageTag: "feat-agentic-foundations-prd"
     envoyGateway:
       enabled: true
     ingress:
@@ -198,17 +201,6 @@ data:
         resources:
           requests: { cpu: 50m, memory: 64Mi }
           limits: { cpu: 250m, memory: 512Mi }
-    # The model-serving images ride the mirror slim variant (prefix-form
-    # tag: slim-<imageTag>); the suffix compose is off for the same reason.
-      dataprep:
-        image:
-          tag: slim-mr-938-e5049414
-      reranker:
-        image:
-          tag: slim-mr-938-e5049414
-      retriever:
-        image:
-          tag: slim-mr-938-e5049414
     opea:
       # The slim image variants (issue #2000): the same service code, with
       # NO model stack in the image — no torch, no CUDA wheels, no local
@@ -228,7 +220,7 @@ data:
       # the slim build of the branch to. The suffix applies to the three
       # model-serving images only — the other OPEA images have no model
       # stack, and the upstream ones are not built here.
-      imageTagSuffix: ""
+      imageTagSuffix: "-slim"
       # OPEA orchestrator tier on the external GPU API (10.0.0.110,
       # published publicly as ai.assembly.govstack.global:444) — same
       # remote-GPU mode as the compose path. vllm-api-key carries both
@@ -329,9 +321,15 @@ data:
       progressDeadlineSeconds: 2400
     # The agentic tier, exactly as the venue validated it live (the runtime
     # variant, the budget knobs, the scheduler MCP upstream). The image is
-    # the deep-agents variant at the prd-tip build; the mirror publishes
-    # the variant as a PREFIX tag (deep-agents-<imageTag>).
+    # the deep-agents VARIANT of the promoted branch tag, composed by the
+    # chart's own agent.imageTagSuffix knob against the promote lane's
+    # suffix-form tags (feat-agentic-foundations-prd-deep-agents).
     agent:
+      # The runtime VARIANT of the promoted tag, via the chart's own knob:
+      # imageTag (feat-agentic-foundations-prd) + this suffix =
+      # feat-agentic-foundations-prd-deep-agents — the tag the !938 promote
+      # lane publishes for the deep-agents runtime build.
+      imageTagSuffix: "-deep-agents"
       enabled: true
       server:
         env:
@@ -350,5 +348,4 @@ data:
           AGENT_VERDICT_JUDGE_TIMEOUT_MS: '30000'
         image:
           repository: genie-ai-agent-server
-          tag: deep-agents-mr-938-e5049414
           pullPolicy: IfNotPresent
