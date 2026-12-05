@@ -47,20 +47,32 @@ data:
     # collectors, scrapers and watchers this node cannot spare — turn
     # them on only on a node with headroom.
     observability:
+      # The telemetry tier is ON: the agentic path's live evidence (the
+      # agent.run span in VictoriaTraces, the dashboards' series) lives
+      # here. local-path = hostPath, NOT ramdisk: traces are worth
+      # keeping across restarts. fs.disableMmap is REQUIRED on a
+      # hostPath class - VictoriaMetrics/VictoriaTraces panic when they
+      # mmap their index files on it (the tier crash-loops and the
+      # telemetry is off in the worst way). The chart exposes it per
+      # tier (observability.<tier>.extraArgs).
       traces:
-        enabled: false
+        enabled: true
+        storageClassName: local-path
+        storageSize: 2Gi
+        extraArgs:
+          fs.disableMmap: "true"
       metrics:
         enabled: false
       logs:
-        # Off here as well: the filelog agent is a node-level DaemonSet
-        # whose k8sattributes processor watches pods and namespaces at
-        # high cardinality, and every watch costs the API server a
-        # rescan of the kine/sqlite table it watches.
-        enabled: false
-        storageSize: 1Gi
+        enabled: true
+        storageClassName: local-path
+        storageSize: 2Gi
+        extraArgs:
+          fs.disableMmap: "true"
       grafana:
-        enabled: false
-    imageRegistry: "registry.gitlab.com/international-telecommunications-union/genie-ai"
+        enabled: true
+    imageRegistry: "registry.gitlab.com/international-telecommunications-union/genie-ai/tmp"
+    imageTag: "mr-938-e5049414"
     envoyGateway:
       enabled: true
     ingress:
@@ -186,6 +198,17 @@ data:
         resources:
           requests: { cpu: 50m, memory: 64Mi }
           limits: { cpu: 250m, memory: 512Mi }
+    # The model-serving images ride the mirror slim variant (prefix-form
+    # tag: slim-<imageTag>); the suffix compose is off for the same reason.
+      dataprep:
+        image:
+          tag: slim-mr-938-e5049414
+      reranker:
+        image:
+          tag: slim-mr-938-e5049414
+      retriever:
+        image:
+          tag: slim-mr-938-e5049414
     opea:
       # The slim image variants (issue #2000): the same service code, with
       # NO model stack in the image — no torch, no CUDA wheels, no local
@@ -205,7 +228,7 @@ data:
       # the slim build of the branch to. The suffix applies to the three
       # model-serving images only — the other OPEA images have no model
       # stack, and the upstream ones are not built here.
-      imageTagSuffix: "-slim"
+      imageTagSuffix: ""
       # OPEA orchestrator tier on the external GPU API (10.0.0.110,
       # published publicly as ai.assembly.govstack.global:444) — same
       # remote-GPU mode as the compose path. vllm-api-key carries both
@@ -304,3 +327,28 @@ data:
     # must never outlive the install wait it sits in.
     global:
       progressDeadlineSeconds: 2400
+    # The agentic tier, exactly as the venue validated it live (the runtime
+    # variant, the budget knobs, the scheduler MCP upstream). The image is
+    # the deep-agents variant at the prd-tip build; the mirror publishes
+    # the variant as a PREFIX tag (deep-agents-<imageTag>).
+    agent:
+      enabled: true
+      server:
+        env:
+          AGENT_AUTHORIZED_GRAPHS: GRAPH
+          AGENT_MCP_SERVER_SCHEDULER_URL: http://mock-scheduler.genieai.svc.cluster.local:4318/mcp
+          AGENT_RUNTIME_ID: deep-agents
+          AGENT_RUN_MAX_EVIDENCE_BYTES: '200000'
+          AGENT_RUN_MAX_MODEL_CALLS: '12'
+          AGENT_RUN_MAX_STEPS: '8'
+          AGENT_RUN_MAX_TOOL_CALLS: '12'
+          AGENT_RUN_MAX_TOTAL_TOKENS: '30000'
+          AGENT_RUN_MAX_WALL_CLOCK_SECONDS: '240'
+          AGENT_TOOL_MAX_RESULTS: '10'
+          AGENT_TOOL_MAX_RESULT_BYTES: '50000'
+          AGENT_TOOL_TIMEOUT_MS: '30000'
+          AGENT_VERDICT_JUDGE_TIMEOUT_MS: '30000'
+        image:
+          repository: genie-ai-agent-server
+          tag: deep-agents-mr-938-e5049414
+          pullPolicy: IfNotPresent
