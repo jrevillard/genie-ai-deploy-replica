@@ -1,6 +1,6 @@
 # genie-ai-deploy
 
-GitOps deploy configuration for the [genie-ai](https://opensource.unicc.org/un/itu/genie-ai) Helm chart. This repo is **pure deploy config** — no application code, no chart source. It drives reconciliation of the chart into target clusters via **Flux** (installed by the **GitLab Agent for Kubernetes** `gitops` module).
+GitOps deploy configuration for the [genie-ai](https://gitlab.com/international-telecommunications-union/genie-ai) Helm chart. This repo is **pure deploy config** — no application code, no chart source. It drives reconciliation of the chart into target clusters via **Flux** (installed by the **GitLab Agent for Kubernetes** `gitops` module).
 
 Maintained by the ITU team for a handful of internal environments. Not a per-country deployment tool.
 
@@ -35,7 +35,7 @@ scripts/                      sops-genkey.sh, sops-install-cluster-secret.sh, fl
 
 ```bash
 # 1. Clone
-git clone git@ssh.opensource.unicc.org:un/itu/genie-ai-deploy.git
+git clone git@gitlab.com:international-telecommunications-union/genie-ai-deploy.git
 cd genie-ai-deploy
 
 # 2. Install Flux FIRST. It creates the flux-system namespace and the
@@ -58,7 +58,7 @@ helm upgrade --install <cluster> gitlab/gitlab-agent \
   --namespace gitlab-agent-<cluster> --create-namespace \
   --set image.tag=v18.5.0 \
   --set config.token=<token-from-gitlab> \
-  --set config.kasAddress=grpcs://kas.opensource.unicc.org
+  --set config.kasAddress=grpcs://kas.gitlab.com
 
 # 5. Verify the Flux manifests render (dry-run; nothing applied)
 ./scripts/flux-verify.sh <cluster>
@@ -104,9 +104,9 @@ restored key without that label is invisible to it. The full procedure
 is in the chart repo:
 `docs/charts/laptop-cluster-bootstrap.md`.
 
-The `kasAddress` value depends on your Cloudflare setup. If `kas.opensource.unicc.org` is behind Cloudflare proxy and the WAF blocks gRPC/WebSocket upgrades, either:
+The `kasAddress` value depends on your Cloudflare setup. If `kas.gitlab.com` is behind Cloudflare proxy and the WAF blocks gRPC/WebSocket upgrades, either:
 - Set the Cloudflare DNS record for `kas` to **DNS only** (no proxy), or
-- Add `kas.opensource.unicc.org` to the Bypass List in Cloudflare WAF settings.
+- Add `kas.gitlab.com` to the Bypass List in Cloudflare WAF settings.
 
 The chart default (`grpcs://kas.gitlab.com`) is for GitLab SaaS, not self-hosted — always override.
 
@@ -127,7 +127,7 @@ rendering an old chart. To move the overlay to another branch, edit
 `ref.branch`; to pin a commit instead, replace it with `ref.commit`:
 
 ```bash
-git ls-remote https://opensource.unicc.org/un/itu/genie-ai.git refs/heads/<branch>
+git ls-remote https://gitlab.com/international-telecommunications-union/genie-ai.git refs/heads/<branch>
 ```
 
 The chart's own `version` in the overlay (`spec.chart.spec.version`) is a
@@ -261,4 +261,4 @@ flux resume helmrelease genieai -n flux-system
 ## Reference
 
 - Migration status map and design of record: `docs/charts/migration-status.md` and `docs/charts/helm-charts-design.md` (in the genie-ai repo)
-- Chart: `https://opensource.unicc.org/un/itu/genie-ai` (in the `charts/` subdirectory)
+- Chart: `https://gitlab.com/international-telecommunications-union/genie-ai` (in the `charts/` subdirectory)

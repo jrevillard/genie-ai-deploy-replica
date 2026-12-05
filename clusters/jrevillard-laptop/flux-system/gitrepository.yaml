@@ -5,7 +5,7 @@ metadata:
   namespace: flux-system
 spec:
   interval: 1m0s
-  url: https://opensource.unicc.org/un/itu/genie-ai-deploy.git
+  url: https://gitlab.com/international-telecommunications-union/genie-ai-deploy.git
   ref:
     # The repo's own branch. The configuration this cluster reads
     # is the repository's MAIN branch — a feature branch would stop
