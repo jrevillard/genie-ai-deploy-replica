@@ -17,7 +17,7 @@ spec:
       # looks for <artifact>/genieai-umbrella/ and fails with
       # 'invalid chart reference: no such file or directory'.
       chart: charts/genieai-umbrella
-      version: "0.2.201"
+      version: "0.2.205"
       sourceRef:
         kind: GitRepository
         name: genie-ai-prd
