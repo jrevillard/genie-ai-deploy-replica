@@ -53,7 +53,7 @@ data:
       # (install-prereqs.sh --with-grafana).
       grafana:
         enabled: true
-    imageRegistry: "registry.opensource.unicc.org/un/itu/genie-ai"
+    imageRegistry: "registry.gitlab.com/international-telecommunications-union/genie-ai"
     envoyGateway:
       enabled: true
     ingress:
