@@ -45,6 +45,10 @@ resources:
   - secrets/arango-dataprep-secret.yaml
   - secrets/arango-retrieval-service-secret.yaml
   - secrets/arango-okf-server-secret.yaml
+  # The agent's own store credential (ADR-017 D2/D19): base genie-agent,
+  # user agent-service; the same Secret feeds the provisioning Job and the
+  # agent workload.
+  - secrets/agent-arango-secret.yaml
   - secrets/keycloak-admin-credentials.yaml
   - secrets/keycloak-db-credentials.yaml
   - secrets/keycloak-proxy-client-secret.yaml
