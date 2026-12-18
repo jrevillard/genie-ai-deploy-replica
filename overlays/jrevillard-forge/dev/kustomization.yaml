@@ -36,6 +36,15 @@ resources:
   # and produces a normal K8s Secret in the genieai namespace.
   - secrets/arango-root-secret.yaml
   - secrets/arango-jwt-secret.yaml
+  # The per-service corpus credentials (#2457, ADR agentic-018 T15): each
+  # consumer authenticates as its OWN ArangoDB user; the migrate tier's
+  # provisioning Job creates the users from the chart manifest and these
+  # Secrets carry their passwords. Sealed against this cluster's key.
+  - secrets/arango-backend-secret.yaml
+  - secrets/arango-document-repository-secret.yaml
+  - secrets/arango-dataprep-secret.yaml
+  - secrets/arango-retrieval-service-secret.yaml
+  - secrets/arango-okf-server-secret.yaml
   - secrets/keycloak-admin-credentials.yaml
   - secrets/keycloak-db-credentials.yaml
   - secrets/keycloak-proxy-client-secret.yaml
