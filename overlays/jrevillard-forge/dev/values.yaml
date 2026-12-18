@@ -322,14 +322,18 @@ data:
     # The agentic tier, exactly as the venue validated it live (the runtime
     # variant, the budget knobs, the scheduler MCP upstream). The image is
     # the deep-agents VARIANT of the promoted branch tag, composed by the
-    # chart's own agent.imageTagSuffix knob against the promote lane's
-    # suffix-form tags (feat-agentic-foundations-prd-deep-agents).
+    # chart's own agent.runtime.imageTagSuffix knob against the promote
+    # lane's suffix-form tags (feat-agentic-foundations-prd-deep-agents).
     agent:
-      # The runtime VARIANT of the promoted tag, via the chart's own knob:
-      # imageTag (feat-agentic-foundations-prd) + this suffix =
+      # The runtime this deployment serves (#2455): the id and the VARIANT
+      # of the promoted tag live in ONE block. imageTag
+      # (feat-agentic-foundations-prd) + this suffix =
       # feat-agentic-foundations-prd-deep-agents — the tag the !938 promote
-      # lane publishes for the deep-agents runtime build.
-      imageTagSuffix: "-deep-agents"
+      # lane publishes for the deep-agents runtime build. The render refuses
+      # an absent runtime and a dissonant id/suffix pair.
+      runtime:
+        id: deep-agents
+        imageTagSuffix: "-deep-agents"
       enabled: true
       server:
         env:
