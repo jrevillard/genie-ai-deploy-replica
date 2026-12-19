@@ -21,9 +21,9 @@ spec:
       chart: charts/genieai-umbrella
       # The label names the chart the sourceRef branch tip serves — for
       # this overlay that is MAIN's Chart.yaml (the sourceRef differs
-      # from the forge overlay, which follows the prd branch). helm-
-      # controller reconciles on the branch tip and ignores this field
-      # for GitRepository sources — the label is the agreement
+      # from the forge overlay, which follows the prd branch).
+      # helm-controller reconciles on the branch tip and ignores this
+      # field for GitRepository sources — the label is the agreement
       # bookkeeping only (K8s-WORKFLOW § "Why the overlay's version is
       # a LABEL").
       version: "0.2.204"
