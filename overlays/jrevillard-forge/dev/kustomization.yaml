@@ -54,6 +54,12 @@ resources:
   # user agent-service; the same Secret feeds the provisioning Job and the
   # agent workload.
   - secrets/agent-arango-secret.yaml
+  # The agent's audit key and pause secret (the chart wires both as
+  # optional secretKeyRefs): without the audit key the agent refuses
+  # every run (MissingKnobsError ... AGENT_AUDIT_KEY). Both existed only
+  # as hand-applied Secrets; sealed here against this cluster's key.
+  - secrets/agent-audit-secret.yaml
+  - secrets/agent-pause-secret.yaml
   - secrets/keycloak-admin-credentials.yaml
   - secrets/keycloak-db-credentials.yaml
   - secrets/keycloak-proxy-client-secret.yaml
