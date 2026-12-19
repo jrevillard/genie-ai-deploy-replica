@@ -46,6 +46,9 @@ spec:
           readinessProbe:
             httpGet: { path: /readyz, port: http }
             initialDelaySeconds: 3
+            # The API default is 1 s, which a loaded node exceeds: the
+            # probe then fails and the pod is killed while healthy.
+            timeoutSeconds: 5
           securityContext:
             allowPrivilegeEscalation: false
             readOnlyRootFilesystem: true
