@@ -48,3 +48,30 @@ spec:
       scope: namespaced
       enableCRDManagement: false
       enableCRDCreation: false
+  # The chart hardcodes the operator's probes — 1.4.7 exposes no probe
+  # value, and rendering it with such a key changes nothing — and a 1 s
+  # timeout fails on this loaded node. This post-render patch is the
+  # declared override: only the two timeouts move; the paths, periods
+  # and thresholds stay the chart's.
+  postRenderers:
+    - kustomize:
+        patches:
+          - target:
+              group: apps
+              version: v1
+              kind: Deployment
+              name: arango-kube-arangodb-operator
+            patch: |-
+              apiVersion: apps/v1
+              kind: Deployment
+              metadata:
+                name: arango-kube-arangodb-operator
+              spec:
+                template:
+                  spec:
+                    containers:
+                      - name: operator
+                        livenessProbe:
+                          timeoutSeconds: 5
+                        readinessProbe:
+                          timeoutSeconds: 5
