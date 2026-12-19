@@ -343,10 +343,33 @@ data:
         id: deep-agents
         imageTagSuffix: "-deep-agents"
       enabled: true
+      # The admission lane's GLOBAL slot count (AGENT_LANE_SLOTS, chart
+      # default 1). With one slot the E2E suite's back-to-back turns
+      # collide: the agent refuses the second run at the admission lane
+      # and the backend answers POST /api/queries/stream 429. Four slots
+      # over the chart's two replicas = two per replica.
+      laneSlots: 4
+      # The web_search tool's sub-tier (chart default false): the flag
+      # renders the searxng workload, the agent's web-search env rows,
+      # the tool-catalog entry and the pii-service TOGETHER.
+      # tests/e2e/chatbot/real-web-citation.spec.js needs the tool.
+      webSearch:
+        enabled: true
+      # The scheduler MCP upstream, DECLARED (chart 0.2.269): the chart
+      # renders the agent's AGENT_MCP_SERVER_SCHEDULER_URL row AND the
+      # NetworkPolicy egress to this pod from this declaration, and
+      # refuses a hand-set AGENT_MCP_SERVER_*_URL env row. The upstream
+      # is the E2E fixture declared in mock-scheduler.yaml.
+      mcpServers:
+        scheduler:
+          url: http://mock-scheduler.genieai.svc.cluster.local:4318/mcp
+          port: 4318
+          podSelector:
+            matchLabels:
+              genieai.io/component: mock-scheduler
       server:
         env:
           AGENT_AUTHORIZED_GRAPHS: GRAPH
-          AGENT_MCP_SERVER_SCHEDULER_URL: http://mock-scheduler.genieai.svc.cluster.local:4318/mcp
           AGENT_RUNTIME_ID: deep-agents
           AGENT_RUN_MAX_EVIDENCE_BYTES: '200000'
           AGENT_RUN_MAX_MODEL_CALLS: '12'
@@ -360,4 +383,7 @@ data:
           AGENT_VERDICT_JUDGE_TIMEOUT_MS: '30000'
         image:
           repository: genie-ai-agent-server
-          pullPolicy: IfNotPresent
+          # No pullPolicy: this image rides the FLOATING promoted branch
+          # tag (imageTag + the runtime suffix), and chart 0.2.269 pulls
+          # Always for any tag that is not a release version. An explicit
+          # IfNotPresent here pinned the node's cached image instead.

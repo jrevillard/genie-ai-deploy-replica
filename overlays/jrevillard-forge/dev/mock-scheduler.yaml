@@ -1,0 +1,106 @@
+# The E2E fixture upstream of the pause specs: a mock scheduler MCP
+# server the agent reaches at http://mock-scheduler.genieai.svc.cluster.local:4318/mcp
+# (declared as agent.mcpServers.scheduler in values.yaml). The chart
+# ships NO such workload by design — it is a test double, not a product
+# component — so the overlay declares it. It was hand-applied until now.
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: mock-scheduler
+  namespace: genieai
+  labels:
+    app.kubernetes.io/managed-by: acceptance-campaign
+    app.kubernetes.io/name: genie-ai-mock-scheduler
+    app.kubernetes.io/part-of: genieai-umbrella
+    genieai.io/component: mock-scheduler
+spec:
+  replicas: 1
+  selector:
+    # Immutable: the live Deployment's selector. The agent's egress row
+    # (agent.mcpServers.scheduler.podSelector) and this fixture's ingress
+    # row both select on genieai.io/component.
+    matchLabels:
+      genieai.io/component: mock-scheduler
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/managed-by: acceptance-campaign
+        app.kubernetes.io/name: genie-ai-mock-scheduler
+        genieai.io/component: mock-scheduler
+    spec:
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+      containers:
+        - name: mock-scheduler
+          # Pinned to a sha tag the registry still serves: the previous tag
+          # is gone from it, so a reschedule would fail to pull.
+          image: registry.gitlab.com/international-telecommunications-union/genie-ai/genie-ai-mock-scheduler:feat-agentic-foundations-prd-3f862df2
+          imagePullPolicy: IfNotPresent
+          command:
+            - python
+            - server.py
+            - --host
+            - 0.0.0.0
+            - --port
+            - "4318"
+          ports:
+            - name: mcp
+              containerPort: 4318
+              protocol: TCP
+          resources:
+            requests:
+              cpu: 50m
+              memory: 128Mi
+            limits:
+              cpu: 500m
+              memory: 512Mi
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop:
+                - ALL
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: mock-scheduler
+  namespace: genieai
+  labels:
+    app.kubernetes.io/managed-by: acceptance-campaign
+    app.kubernetes.io/name: genie-ai-mock-scheduler
+    app.kubernetes.io/part-of: genieai-umbrella
+    genieai.io/component: mock-scheduler
+spec:
+  ports:
+    - name: mcp
+      port: 4318
+      protocol: TCP
+      targetPort: 4318
+  selector:
+    genieai.io/component: mock-scheduler
+---
+# Default-deny for the fixture: only the agent may reach it, on the MCP
+# port. The live policy carries no egress half and no other consumer.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: mock-scheduler
+  namespace: genieai
+  labels:
+    app.kubernetes.io/managed-by: acceptance-campaign
+spec:
+  podSelector:
+    matchLabels:
+      genieai.io/component: mock-scheduler
+  policyTypes:
+    - Ingress
+  ingress:
+    - from:
+        - podSelector:
+            matchLabels:
+              genieai.io/component: agent-service
+      ports:
+        - port: 4318
+          protocol: TCP

@@ -27,3 +27,11 @@ spec:
   values:
     crds:
       enabled: true
+    # The chart ships 1 s timeouts on the webhook's two probes (the
+    # controller's liveness is already 15 s); a loaded node exceeds them.
+    # Only the timeouts move — the rest of each probe stays the chart's.
+    webhook:
+      livenessProbe:
+        timeoutSeconds: 5
+      readinessProbe:
+        timeoutSeconds: 5
