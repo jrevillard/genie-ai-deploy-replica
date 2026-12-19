@@ -3,11 +3,6 @@
 # (declared as agent.mcpServers.scheduler in values.yaml). The chart
 # ships NO such workload by design — it is a test double, not a product
 # component — so the overlay declares it. It was hand-applied until now.
-#
-# The image tag is the one the venue runs (the promoted branch tag of
-# commit a4770688). It is deliberately NOT the branch's floating tag and
-# NOT the newest promoted tag: changing it is a venue decision, not a
-# reconcile side effect.
 ---
 apiVersion: apps/v1
 kind: Deployment
@@ -39,7 +34,9 @@ spec:
         runAsUser: 10001
       containers:
         - name: mock-scheduler
-          image: registry.gitlab.com/international-telecommunications-union/genie-ai/genie-ai-mock-scheduler:feat-agentic-foundations-prd-a4770688
+          # Pinned to a sha tag the registry still serves: the previous tag
+          # is gone from it, so a reschedule would fail to pull.
+          image: registry.gitlab.com/international-telecommunications-union/genie-ai/genie-ai-mock-scheduler:feat-agentic-foundations-prd-3f862df2
           imagePullPolicy: IfNotPresent
           command:
             - python
