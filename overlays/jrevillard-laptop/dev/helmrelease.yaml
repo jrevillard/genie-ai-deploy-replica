@@ -26,7 +26,7 @@ spec:
       # field for GitRepository sources — the label is the agreement
       # bookkeeping only (K8s-WORKFLOW § "Why the overlay's version is
       # a LABEL").
-      version: "0.2.204"
+      version: "0.2.205"
       sourceRef:
         kind: GitRepository
         name: genie-ai
