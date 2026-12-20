@@ -96,20 +96,34 @@ data:
       tls:
         enabled: true
         issuerName: selfsigned
+    okf:
+      pii:
+        # ONE uvicorn worker on the forge node. With --workers > 1 uvicorn
+        # runs a supervisor that pings each child every 0.5 s with a 5 s
+        # timeout (supervisors/multiprocess.py: is_alive -> ping), and the
+        # spaCy model load holds the GIL for far longer than 5 s under this
+        # node's 1 CPU limit: the supervisor treats the loading worker as
+        # hung, SIGKILLs it and respawns it, forever (`Child process [N]
+        # died` every ~30 s, never Ready). With one worker uvicorn runs the
+        # server in-process, no supervisor, no ping. The import lane pair
+        # (OKF_IMPORT_CONCURRENCY) is a capacity setting for real imports,
+        # which this E2E venue does not run - the sidecar just has to serve.
+        webConcurrency: "1"
     services:
       pii-service:
-        # The liveness budget is the forge one: the sidecar loads one spaCy
-        # model per worker at startup (minutes on this loaded node, under a
-        # 1 CPU limit), and the chart's default (delay 120 s, 3 x 30 s)
-        # kills it mid-load - the pod is SIGKILLed with 307 Mi of 2 Gi
-        # used, which reads as an OOM but is the liveness probe. Measured
-        # 2026-12-20: `Killing ... failed liveness probe`, exit 137, no
-        # OOMKilled. A longer delay and a slower period let the load finish;
-        # readiness still gates the traffic.
+        # The liveness budget is the forge one: the sidecar loads the spaCy
+        # model at startup (minutes on this loaded node, under a 1 CPU
+        # limit), and the chart's default (delay 120 s, 3 x 30 s) kills it
+        # mid-load - the pod is SIGKILLed with 307 Mi of 2 Gi used, which
+        # reads as an OOM but is the liveness probe. Measured 2026-12-20:
+        # `Killing ... failed liveness probe`, exit 137, no OOMKilled. A
+        # longer delay and a slower period let the load finish; readiness
+        # still gates the traffic, and liveness asks the cheap /health
+        # (never /ready, which itself forces the slow model load).
         probes:
           liveness:
             httpGet:
-              path: /ready
+              path: /health
               port: 8000
             initialDelaySeconds: 300
             periodSeconds: 60
