@@ -96,6 +96,16 @@ data:
       tls:
         enabled: true
         issuerName: selfsigned
+    # The PII sidecar's worker count is a MEMORY setting: each spaCy worker
+    # costs ~640 MB and the chart's 2 Gi limit fits two on this node (~3.9 Gi
+    # in total). At the chart default of 4 the pod is OOMKilled in a loop,
+    # the sidecar refuses connections, and the agent's web_search fails its
+    # PII scan (no web sources reach the answer). 2 keeps it inside the pod's
+    # limit instead of pushing the NODE into OOM. The import pair's other
+    # half (OKF_IMPORT_CONCURRENCY, chart-hardcoded 4) is the follow-up.
+    okf:
+      pii:
+        webConcurrency: "2"
     services:
       backend:
         # The chart default is a 12 Gi limit — sized for the in-process CPU
