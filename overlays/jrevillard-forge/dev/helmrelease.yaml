@@ -29,6 +29,27 @@ spec:
         namespace: flux-system
   releaseName: genieai
   targetNamespace: genieai
+  # The Gateway is chart-rendered, so the EnvoyProxy reference (the edge's
+  # probe tolerances, envoyproxy.yaml) cannot ride the chart values: it is
+  # attached here, after the render. An EnvoyProxy with no
+  # parametersRef has no effect - this is the half that makes it real.
+  postRenderers:
+    - kustomize:
+        patches:
+          - target:
+              group: gateway.networking.k8s.io
+              version: v1
+              kind: Gateway
+              name: genieai
+              namespace: genieai
+            patch: |
+              - op: add
+                path: /spec/infrastructure
+                value:
+                  parametersRef:
+                    group: gateway.envoyproxy.io
+                    kind: EnvoyProxy
+                    name: genieai-edge
   install:
     # The chart's pre-upgrade and pre-install hooks run jobs that target
     # the release namespace, but do NOT create it. Without createNamespace

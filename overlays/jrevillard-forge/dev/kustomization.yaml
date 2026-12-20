@@ -13,6 +13,8 @@ resources:
   - namespace-genieai.yaml
   - selfsigned-clusterissuer.yaml
   - mailpit.yaml
+  # The Envoy data plane's probe tolerances (see envoyproxy.yaml).
+  - envoyproxy.yaml
   # The E2E fixture upstream of the pause specs (the chart ships none).
   - mock-scheduler.yaml
   - gitrepository-chart.yaml

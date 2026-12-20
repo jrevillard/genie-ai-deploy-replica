@@ -1,0 +1,45 @@
+# The Envoy data plane's probe tolerances, on the forge node.
+#
+# WHY this exists: the node runs at ~80% CPU with other workloads, and
+# Envoy Gateway's generated Deployment gives the containers 1 s probe
+# timeouts (the shutdown-manager's liveness/readiness, and the envoy
+# startup probe). Under that load the kubelet's 1 s HTTP probe times out,
+# the container is killed, and the whole edge stops answering TLS for a
+# minute - the E2E suite then fails dozens of specs on
+# `net::ERR_CONNECTION_CLOSED` at page.goto. Observed 2026-12-20 twice in
+# one suite run (the proxy restarted mid-run, then the controller).
+#
+# The patch is the SUPPORTED door (EnvoyProxy spec.provider.kubernetes.
+# envoyDeployment.patch, a strategic merge onto the generated Deployment),
+# not a kubectl edit: a hand patch is drift that the next EG reconcile
+# silently reverts. It only widens the time a busy node may take to answer
+# a probe; a genuinely dead process still fails the probe and restarts.
+#
+# The Gateway picks it up through the HelmRelease's postRenderer
+# (helmrelease.yaml adds spec.infrastructure.parametersRef) - the chart
+# renders the Gateway, so the reference cannot live in the chart's values.
+apiVersion: gateway.envoyproxy.io/v1alpha1
+kind: EnvoyProxy
+metadata:
+  name: genieai-edge
+  namespace: genieai
+spec:
+  provider:
+    type: Kubernetes
+    kubernetes:
+      envoyDeployment:
+        patch:
+          type: StrategicMerge
+          value:
+            spec:
+              template:
+                spec:
+                  containers:
+                    - name: envoy
+                      startupProbe:
+                        timeoutSeconds: 5
+                    - name: shutdown-manager
+                      livenessProbe:
+                        timeoutSeconds: 5
+                      readinessProbe:
+                        timeoutSeconds: 5
