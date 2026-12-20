@@ -96,17 +96,25 @@ data:
       tls:
         enabled: true
         issuerName: selfsigned
-    # The PII sidecar's worker count is a MEMORY setting: each spaCy worker
-    # costs ~640 MB and the chart's 2 Gi limit fits two on this node (~3.9 Gi
-    # in total). At the chart default of 4 the pod is OOMKilled in a loop,
-    # the sidecar refuses connections, and the agent's web_search fails its
-    # PII scan (no web sources reach the answer). 2 keeps it inside the pod's
-    # limit instead of pushing the NODE into OOM. The import pair's other
-    # half (OKF_IMPORT_CONCURRENCY, chart-hardcoded 4) is the follow-up.
-    okf:
-      pii:
-        webConcurrency: "2"
     services:
+      pii-service:
+        # The liveness budget is the forge one: the sidecar loads one spaCy
+        # model per worker at startup (minutes on this loaded node, under a
+        # 1 CPU limit), and the chart's default (delay 120 s, 3 x 30 s)
+        # kills it mid-load - the pod is SIGKILLed with 307 Mi of 2 Gi
+        # used, which reads as an OOM but is the liveness probe. Measured
+        # 2026-12-20: `Killing ... failed liveness probe`, exit 137, no
+        # OOMKilled. A longer delay and a slower period let the load finish;
+        # readiness still gates the traffic.
+        probes:
+          liveness:
+            httpGet:
+              path: /ready
+              port: 8000
+            initialDelaySeconds: 300
+            periodSeconds: 60
+            timeoutSeconds: 15
+            failureThreshold: 5
       backend:
         # The chart default is a 12 Gi limit — sized for the in-process CPU
         # translation fallback (Xenova/nllb-200-distilled-600M, 4 threads),
