@@ -10,7 +10,13 @@
 resources:
   - namespace-genieai.yaml
   - mailpit.yaml
+  # The E2E fixture upstream of the pause specs (the chart ships none).
+  - mock-scheduler.yaml
   - gitrepository-chart.yaml
+  # The HelmRelease's chart source (sourceRef.name: genie-ai-prd): the
+  # PRD branch of the genie-ai repo, for the agentic campaign's E2E gate
+  # run (#2461). Declared here so a rebuild reproduces it.
+  - gitrepository-prd.yaml
   - helmrepository-arango.yaml
   - helmrepository-jetstack.yaml
   - helmrepository-observability.yaml
@@ -29,6 +35,27 @@ resources:
   # produces a normal K8s Secret in the genieai namespace.
   - secrets/arango-root-secret.yaml
   - secrets/arango-jwt-secret.yaml
+  # The per-service corpus credentials (#2457, ADR agentic-018 T15): each
+  # consumer authenticates as its OWN ArangoDB user; the migrate tier's
+  # provisioning Job creates the users from the chart manifest and these
+  # Secrets carry their passwords. Sealed against THIS cluster's key
+  # (the forge overlay's ciphertexts are sealed against the forge key
+  # and cannot be reused here).
+  - secrets/arango-backend-secret.yaml
+  - secrets/arango-document-repository-secret.yaml
+  - secrets/arango-dataprep-secret.yaml
+  - secrets/arango-retrieval-service-secret.yaml
+  - secrets/arango-okf-server-secret.yaml
+  # The agent's own store credential (ADR-017 D2/D19): base genie-agent,
+  # user agent-service; the same Secret feeds the provisioning Job and
+  # the agent workload.
+  - secrets/agent-arango-secret.yaml
+  # The agent's audit key and pause secret (the chart wires both as
+  # optional secretKeyRefs): without the audit key the agent refuses
+  # every run (MissingKnobsError ... AGENT_AUDIT_KEY). Sealed against
+  # this cluster's key.
+  - secrets/agent-audit-secret.yaml
+  - secrets/agent-pause-secret.yaml
   - secrets/keycloak-admin-credentials.yaml
   - secrets/keycloak-db-credentials.yaml
   - secrets/keycloak-proxy-client-secret.yaml
