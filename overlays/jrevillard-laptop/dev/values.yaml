@@ -34,25 +34,23 @@ data:
     observability:
       traces:
         enabled: true
-      # Metrics on so the Grafana dashboards render: all but one of the
-      # shipped dashboards query the Prometheus datasource (even the
-      # traces/logs ones — they are PromQL over VictoriaMetrics), so with
-      # metrics off the chart correctly emits zero GrafanaDashboard CRs —
-      # and the dashboards would then never be proven on any cluster.
-      # The one exception is service-logs (LogsQL only): it renders with
-      # logs alone, which is on here anyway.
+      # Metrics and Grafana are OFF here (chart default): the metrics tier
+      # renders ~0.9 MB of GrafanaDashboard CRs into the release, and
+      # helm-controller persists the release (chart templates + rendered
+      # manifest) into ONE Secret the API server caps at 1 MiB of decoded
+      # data. Measured 2026-12-21: the 0.2.271 upgrade with metrics on
+      # failed outright — `Secret "sh.helm.release.v1.genieai.v43" is
+      # invalid: data: Too long: may not be more than 1048576 bytes` (the
+      # previous release v41 carried 972 KB decoded; the dashboards left
+      # no headroom). Without the dashboards tier the release JSON is
+      # ~1.6 MB → ~680 KB stored, with margin. The forge overlay runs the
+      # same two tiers off (there, for node size). Nothing in the E2E
+      # suite asserts a Grafana or VictoriaMetrics surface; the logs tier
+      # stays on — the admin logs UI queries VictoriaLogs directly.
       metrics:
-        enabled: true
-      # The Grafana tier had never been applied anywhere: it is chart-
-      # default off, so the CRs were only ever validated against the CRD
-      # schema. Enabled here to prove the whole chain live — the CR is
-      # accepted, the operator builds the Deployment, the Service
-      # selector matches its `app: genieai-grafana` pods, the nine
-      # dashboards are imported, and /grafana answers through the edge.
-      # grafana-operator is a cluster prerequisite
-      # (install-prereqs.sh --with-grafana).
+        enabled: false
       grafana:
-        enabled: true
+        enabled: false
     imageRegistry: "registry.gitlab.com/international-telecommunications-union/genie-ai"
     # The PROMOTED branch tag (the !938 promote lane publishes it on every
     # prd push): feat-agentic-foundations-prd[-slim/-deep-agents/-<sha>] in
