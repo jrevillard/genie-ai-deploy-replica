@@ -54,6 +54,14 @@ data:
       grafana:
         enabled: true
     imageRegistry: "registry.gitlab.com/international-telecommunications-union/genie-ai"
+    # The PROMOTED branch tag (the !938 promote lane publishes it on every
+    # prd push): feat-agentic-foundations-prd[-slim/-deep-agents/-<sha>] in
+    # the root namespace — the chart's suffix compose applies natively.
+    # This venue serves the agentic PRD build for the E2E gate run (#2461);
+    # the day-to-day laptop-build loop (local images, pullPolicy: Never)
+    # remains the overlay's primary use case and replaces this tag when
+    # the campaign closes.
+    imageTag: "feat-agentic-foundations-prd"
     envoyGateway:
       enabled: true
     ingress:
@@ -121,6 +129,14 @@ data:
         # default the chart declares beside it.
         env:
           CORS_ALLOWED_ORIGINS: "https://genieai.local:4443"
+          # The agentic translation leg's allowances (#2353): both are
+          # REQUIRED fail-closed when agent.enabled is true, and the chart
+          # refuses the render without them. Sized from the leg's own
+          # reference values (the suite drives it at 10000 tokens over 10
+          # calls); the budget is the deployment's choice, so re-size from
+          # a measured long answer per docs/agent-budget-deadline-pairs.md.
+          AGENT_TRANSLATION_MAX_TOKENS: "10000"
+          AGENT_TRANSLATION_MAX_CALLS: "10"
           # The GPU node's vLLM endpoints serve a self-signed certificate
           # (env Section 14 remote-GPU mode; compose passes the same
           # variable). Without it the backend's translation health check
@@ -192,6 +208,15 @@ data:
         skipTlsVerify: true
     data:
       keycloak:
+        # Browser-reachable Keycloak base URL (the chart derives the
+        # backend's KEYCLOAK_PUBLIC_URL from it). The OAuth2 flow URLs the
+        # backend serves in /api-docs.json must be reachable by a browser:
+        # KEYCLOAK_URL alone carries the cluster-internal issuer
+        # (http://keycloak-service.genieai.svc.cluster.local:8080/auth), which
+        # a browser cannot resolve, and the HTTPS docs page cannot call it
+        # (mixed content). Same origin the frontend already uses
+        # (VUE_APP_KEYCLOAK_URL).
+        publicUrl: "https://genieai.local:4443/auth"
         # Realm convergence (kcc Job, post-install/post-upgrade hook).
         # Real client secrets come from the SealedSecrets below via
         # envSecrets rows; the chart's render-time guard requires every
@@ -233,4 +258,64 @@ data:
     # the chart default (1800s) is calibrated on IT (an 18-minute first
     # install, almost all of it image pull; the pull alone outran the
     # 15-minute bound on a rebuilt cluster). An install that truly hangs
-    # is bounded by the install timeout (2700s) below.
+    # is bounded by the install timeout (3600s) above.
+    # The agentic tier, exactly as the forge venue validated it live (the
+    # runtime variant, the budget knobs, the scheduler MCP upstream). The
+    # image is the deep-agents VARIANT of the promoted branch tag, composed
+    # by the chart's own agent.runtime.imageTagSuffix knob against the
+    # promote lane's suffix-form tags (feat-agentic-foundations-prd-deep-agents).
+    agent:
+      # The runtime this deployment serves (#2455): the id and the VARIANT
+      # of the promoted tag live in ONE block. imageTag
+      # (feat-agentic-foundations-prd) + this suffix =
+      # feat-agentic-foundations-prd-deep-agents — the tag the !938 promote
+      # lane publishes for the deep-agents runtime build. The render refuses
+      # an absent runtime and a dissonant id/suffix pair.
+      runtime:
+        id: deep-agents
+        imageTagSuffix: "-deep-agents"
+      enabled: true
+      # The admission lane's GLOBAL slot count (AGENT_LANE_SLOTS, chart
+      # default 1). With one slot the E2E suite's back-to-back turns
+      # collide: the agent refuses the second run at the admission lane
+      # and the backend answers POST /api/queries/stream 429. Four slots
+      # over the chart's two replicas = two per replica.
+      laneSlots: 4
+      # The web_search tool's sub-tier (chart default false): the flag
+      # renders the searxng workload, the agent's web-search env rows,
+      # the tool-catalog entry and the pii-service TOGETHER.
+      # tests/e2e/chatbot/real-web-citation.spec.js needs the tool.
+      webSearch:
+        enabled: true
+      # The scheduler MCP upstream, DECLARED (chart 0.2.269): the chart
+      # renders the agent's AGENT_MCP_SERVER_SCHEDULER_URL row AND the
+      # NetworkPolicy egress to this pod from this declaration, and
+      # refuses a hand-set AGENT_MCP_SERVER_*_URL env row. The upstream
+      # is the E2E fixture declared in mock-scheduler.yaml.
+      mcpServers:
+        scheduler:
+          url: http://mock-scheduler.genieai.svc.cluster.local:4318/mcp
+          port: 4318
+          podSelector:
+            matchLabels:
+              genieai.io/component: mock-scheduler
+      server:
+        env:
+          AGENT_AUTHORIZED_GRAPHS: GRAPH
+          AGENT_RUNTIME_ID: deep-agents
+          AGENT_RUN_MAX_EVIDENCE_BYTES: '200000'
+          AGENT_RUN_MAX_MODEL_CALLS: '12'
+          AGENT_RUN_MAX_STEPS: '8'
+          AGENT_RUN_MAX_TOOL_CALLS: '12'
+          AGENT_RUN_MAX_TOTAL_TOKENS: '30000'
+          AGENT_RUN_MAX_WALL_CLOCK_SECONDS: '240'
+          AGENT_TOOL_MAX_RESULTS: '10'
+          AGENT_TOOL_MAX_RESULT_BYTES: '50000'
+          AGENT_TOOL_TIMEOUT_MS: '30000'
+          AGENT_VERDICT_JUDGE_TIMEOUT_MS: '30000'
+        image:
+          repository: genie-ai-agent-server
+          # No pullPolicy: this image rides the FLOATING promoted branch
+          # tag (imageTag + the runtime suffix), and chart 0.2.269 pulls
+          # Always for any tag that is not a release version. An explicit
+          # IfNotPresent here pinned the node's cached image instead.
