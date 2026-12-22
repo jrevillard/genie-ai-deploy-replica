@@ -336,6 +336,8 @@ data:
       # the tier comes up for the live serve-run validation, reverted after.
       enabled: true
       server:
+        # The tier's opt-in LLM legs (the publish auto-suggest at minimum).
+        vllmEndpoint: "https://ai.assembly.govstack.global:444/llm"
         image:
           repository: genie-ai-okf-server
           tag: issue-2460
