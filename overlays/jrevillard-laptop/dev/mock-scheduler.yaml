@@ -35,8 +35,9 @@ spec:
       containers:
         - name: mock-scheduler
           # Pinned to a sha tag the registry still serves: the previous tag
-          # is gone from it, so a reschedule would fail to pull.
-          image: registry.gitlab.com/international-telecommunications-union/genie-ai/genie-ai-mock-scheduler:feat-agentic-foundations-prd-9dbf70cf
+          # is gone from it, so a reschedule would fail to pull. main's
+          # promote lane publishes the same sha-pinned form.
+          image: registry.gitlab.com/international-telecommunications-union/genie-ai/genie-ai-mock-scheduler:main-5b8f2528
           imagePullPolicy: IfNotPresent
           command:
             - python
