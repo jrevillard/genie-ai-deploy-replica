@@ -215,6 +215,13 @@ data:
         # (mixed content). Same origin the frontend already uses
         # (VUE_APP_KEYCLOAK_URL).
         publicUrl: "https://genieai.local:4443/auth"
+        # ISSUE-2460 VALIDATION (temporary): the okf-server tier validates
+        # callers' bearers and mints its service token — both need a
+        # container-reachable Keycloak; the browser URL refuses from inside
+        # (genieai.local resolves only at the edge). internalUrl + jwksUrl
+        # name the in-cluster service; reverted after the run.
+        internalUrl: "http://keycloak-service.genieai.svc.cluster.local:8080/auth"
+        jwksUrl: "http://keycloak-service.genieai.svc.cluster.local:8080/auth/realms/genie/protocol/openid-connect/certs"
         # Realm convergence (kcc Job, post-install/post-upgrade hook).
         # Real client secrets come from the SealedSecrets below via
         # envSecrets rows; the chart's render-time guard requires every
