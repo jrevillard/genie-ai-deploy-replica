@@ -224,7 +224,7 @@ data:
         jwksUrl: "http://keycloak-service.genieai.svc.cluster.local:8080/auth/realms/genie/protocol/openid-connect/certs"
         # Container-reachable OIDC discovery (chart 0.2.282 knob): the realm's
         # pinned public origin refuses from inside the cluster.
-        discoveryUrl: "http://keycloak-service.genieai.svc.cluster.local:8080/auth/realms/genie/.well-known/openid-configuration"
+        discoveryUrl: "http://keycloak-service.genieai.svc.cluster.local:8080/auth"
         # Realm convergence (kcc Job, post-install/post-upgrade hook).
         # Real client secrets come from the SealedSecrets below via
         # envSecrets rows; the chart's render-time guard requires every
