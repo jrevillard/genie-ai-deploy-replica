@@ -83,6 +83,14 @@ data:
         enabled: true
         issuerName: selfsigned
     services:
+      # ISSUE-2460 VALIDATION (temporary): the RAGAS sidecar OOM-kills at the
+      # chart's 2Gi limit during testset generation (exit 137, measured on
+      # this venue) — the generation needs more than 2Gi. Map merge: only
+      # the memory limit moves; every other field keeps the chart default.
+      ragas-service:
+        resources:
+          limits:
+            memory: 3Gi
       clamav:
         resources:
           requests: { cpu: 100m, memory: 256Mi }
