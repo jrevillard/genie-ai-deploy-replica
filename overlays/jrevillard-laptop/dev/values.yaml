@@ -163,8 +163,10 @@ data:
           # ISSUE-2460 VALIDATION (temporary, reverted after the run): the
           # okf-server tier's OIDC discovery must be fetched container-reachably
           # — the realm's pinned public origin refuses from inside the cluster.
-          # The document still publishes the realm's public issuer.
-          KEYCLOAK_DISCOVERY_URL: "http://keycloak-service.genieai.svc.cluster.local:8080/auth/realms/genie/.well-known/openid-configuration"
+          # The document still publishes the realm's public issuer. List
+          # rows, not a map — the chart refuses a mapping under env:.
+          - name: KEYCLOAK_DISCOVERY_URL
+            value: "http://keycloak-service.genieai.svc.cluster.local:8080/auth/realms/genie/.well-known/openid-configuration"
     opea:
       # The slim image variants (issue #2000): the same service code, with
       # NO model stack in the image — no torch, no CUDA wheels, no local
