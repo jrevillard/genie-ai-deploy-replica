@@ -317,16 +317,16 @@ data:
           # Always for any tag that is not a release version. An explicit
           # IfNotPresent here pinned the node's cached image instead.
 
-# ISSUE-2460 VALIDATION OVERRIDE (temporary, reverted after the run):
-# the locally built okf-server image carrying the agent-run-API serve leg,
-# so the live serve run exercises THIS branch's code (stock images validate
-# nothing). pullPolicy Never: the bare name resolves on the node only.
-okf:
-  # ISSUE-2460 VALIDATION (temporary): the Testing Lab lives in okf-server —
-  # the tier comes up for the live serve-run validation, reverted after.
-  enabled: true
-  server:
-    image:
-      repository: genie-ai-okf-server
-      tag: issue-2460
-      pullPolicy: Never
+    # ISSUE-2460 VALIDATION OVERRIDE (temporary, reverted after the run):
+    # the locally built okf-server image carrying the agent-run-API serve leg,
+    # so the live serve run exercises THIS branch's code (stock images validate
+    # nothing). pullPolicy Never: the bare name resolves on the node only.
+    okf:
+      # ISSUE-2460 VALIDATION (temporary): the Testing Lab lives in okf-server —
+      # the tier comes up for the live serve-run validation, reverted after.
+      enabled: true
+      server:
+        image:
+          repository: genie-ai-okf-server
+          tag: issue-2460
+          pullPolicy: Never
