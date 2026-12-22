@@ -91,7 +91,7 @@ data:
         # ISSUE-2460 VALIDATION (temporary): the local build carries the
         # #3132 fixes (off-loop testset build + baked tiktoken vocabulary).
         image:
-          repository: registry.gitlab.com/international-telecommunications-union/genie-ai/genie-ai-ragas-service
+          repository: genie-ai-ragas-service
           tag: issue-2460
           pullPolicy: Never
         resources:
