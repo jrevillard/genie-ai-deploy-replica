@@ -13,9 +13,10 @@ resources:
   # The E2E fixture upstream of the pause specs (the chart ships none).
   - mock-scheduler.yaml
   - gitrepository-chart.yaml
-  # The HelmRelease's chart source (sourceRef.name: genie-ai-prd): the
-  # PRD branch of the genie-ai repo, for the agentic campaign's E2E gate
-  # run (#2461). Declared here so a rebuild reproduces it.
+  # The PRD branch of the genie-ai repo, kept so the branch-venue path
+  # stays reproducible on a rebuild. The HelmRelease's chart source is
+  # the main-tracking GitRepository (gitrepository-chart.yaml) since
+  # #3081 — the E2E gate run now exercises main's build.
   - gitrepository-prd.yaml
   - helmrepository-arango.yaml
   - helmrepository-jetstack.yaml
