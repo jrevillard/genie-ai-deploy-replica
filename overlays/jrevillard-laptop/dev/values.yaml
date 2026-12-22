@@ -94,6 +94,18 @@ data:
           repository: genie-ai-ragas-service
           tag: issue-2460
           pullPolicy: Never
+      # ISSUE-2460 VALIDATION (temporary): the E2E suite needs the venue to
+      # serve THIS checkout's build (the runner red-flags a stale venue).
+      backend:
+        image:
+          repository: genie-ai-backend
+          tag: issue-2460
+          pullPolicy: Never
+      frontend:
+        image:
+          repository: genie-ai-frontend
+          tag: issue-2460
+          pullPolicy: Never
         resources:
           limits:
             memory: 3Gi
