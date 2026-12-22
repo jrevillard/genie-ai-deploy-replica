@@ -7,11 +7,11 @@ spec:
   interval: 1m0s
   url: https://gitlab.com/international-telecommunications-union/genie-ai.git
   ref:
-    # The HelmRelease's chart sourceRef names THIS object: the venue
-    # installs the chart from the agentic PRD branch tip, not from main.
-    # The laptop overlay previously tracked main only (genie-ai); this
-    # source is the branch-venue path for the agentic campaign's E2E
-    # gate run (#2461).
+    # The PRD-branch source, kept so the branch-venue path stays
+    # reproducible on a rebuild. The HelmRelease itself no longer names
+    # THIS object: since #3081 the laptop venue installs the chart from
+    # main (sourceRef: genie-ai) so the E2E gate run exercises main's
+    # build.
     branch: feat/agentic-foundations/prd
   # Credentials: the same Personal Access Token the deploy repo's own
   # GitRepository and the `genie-ai` source use (the `flux-git-auth`

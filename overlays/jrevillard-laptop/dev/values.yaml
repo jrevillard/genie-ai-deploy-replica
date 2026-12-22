@@ -52,14 +52,14 @@ data:
       grafana:
         enabled: false
     imageRegistry: "registry.gitlab.com/international-telecommunications-union/genie-ai"
-    # The PROMOTED branch tag (the !938 promote lane publishes it on every
-    # prd push): feat-agentic-foundations-prd[-slim/-deep-agents/-<sha>] in
-    # the root namespace — the chart's suffix compose applies natively.
-    # This venue serves the agentic PRD build for the E2E gate run (#2461);
-    # the day-to-day laptop-build loop (local images, pullPolicy: Never)
+    # The PROMOTED branch tag (the promote lane publishes it on every
+    # main push): main[-slim/-deep-agents/-<sha>] in the root namespace
+    # — the chart's suffix compose applies natively.
+    # This venue serves main's build for the E2E gate run (#3081); the
+    # day-to-day laptop-build loop (local images, pullPolicy: Never)
     # remains the overlay's primary use case and replaces this tag when
     # the campaign closes.
-    imageTag: "feat-agentic-foundations-prd"
+    imageTag: "main"
     envoyGateway:
       enabled: true
     ingress:
@@ -169,9 +169,9 @@ data:
       # GPU node serves it: POST /docling/v1/convert/file answers 200
       # there), so it carries no local converter and no OCR model.
       #
-      # The suffix rides on the VERSION tag: the chart's `imageTag` (unset
-      # = "main") plus this suffix = "main-slim", the tag the CI promotes
-      # the slim build of the branch to. The suffix applies to the three
+      # The suffix rides on the VERSION tag: the chart's global
+      # `imageTag` (main) plus this suffix = "main-slim", the tag the CI
+      # promotes the slim build of the branch to. The suffix applies to the three
       # model-serving images only — the other OPEA images have no model
       # stack, and the upstream ones are not built here.
       imageTagSuffix: "-slim"
@@ -261,14 +261,13 @@ data:
     # runtime variant, the budget knobs, the scheduler MCP upstream). The
     # image is the deep-agents VARIANT of the promoted branch tag, composed
     # by the chart's own agent.runtime.imageTagSuffix knob against the
-    # promote lane's suffix-form tags (feat-agentic-foundations-prd-deep-agents).
+    # promote lane's suffix-form tags (main-deep-agents).
     agent:
       # The runtime this deployment serves (#2455): the id and the VARIANT
-      # of the promoted tag live in ONE block. imageTag
-      # (feat-agentic-foundations-prd) + this suffix =
-      # feat-agentic-foundations-prd-deep-agents — the tag the !938 promote
-      # lane publishes for the deep-agents runtime build. The render refuses
-      # an absent runtime and a dissonant id/suffix pair.
+      # of the promoted tag live in ONE block. imageTag (main) + this
+      # suffix = main-deep-agents — the tag the promote lane publishes for
+      # the deep-agents runtime build. The render refuses an absent runtime
+      # and a dissonant id/suffix pair.
       runtime:
         id: deep-agents
         imageTagSuffix: "-deep-agents"
@@ -314,6 +313,6 @@ data:
         image:
           repository: genie-ai-agent-server
           # No pullPolicy: this image rides the FLOATING promoted branch
-          # tag (imageTag + the runtime suffix), and chart 0.2.269 pulls
+          # tag (imageTag + the runtime suffix), and chart 0.2.275 pulls
           # Always for any tag that is not a release version. An explicit
           # IfNotPresent here pinned the node's cached image instead.

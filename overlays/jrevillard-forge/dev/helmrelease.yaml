@@ -22,7 +22,7 @@ spec:
       # reconciles on the branch tip and ignores this field for
       # GitRepository sources — the label is the agreement bookkeeping
       # only (K8s-WORKFLOW § "Why the overlay's version is a LABEL").
-      version: "0.2.270"
+      version: "0.2.274"
       sourceRef:
         kind: GitRepository
         name: genie-ai-prd

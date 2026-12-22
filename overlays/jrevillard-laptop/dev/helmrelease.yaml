@@ -20,16 +20,15 @@ spec:
       # 'invalid chart reference: no such file or directory'.
       chart: charts/genieai-umbrella
       # The label names the chart the sourceRef branch tip serves
-      # (feat/agentic-foundations/prd's Chart.yaml — this overlay follows
-      # the PRD branch for the agentic campaign's E2E gate run, #2461).
-      # helm-controller reconciles on the branch tip and ignores this
-      # field for GitRepository sources — the label is the agreement
-      # bookkeeping only (K8s-WORKFLOW § "Why the overlay's version is
-      # a LABEL").
-      version: "0.2.271"
+      # (main's Chart.yaml — this overlay follows main so the E2E gate
+      # run exercises main's build, #3081). helm-controller reconciles
+      # on the branch tip and ignores this field for GitRepository
+      # sources — the label is the agreement bookkeeping only
+      # (K8s-WORKFLOW § "Why the overlay's version is a LABEL").
+      version: "0.2.275"
       sourceRef:
         kind: GitRepository
-        name: genie-ai-prd
+        name: genie-ai
         namespace: flux-system
   releaseName: genieai
   targetNamespace: genieai
@@ -52,7 +51,7 @@ spec:
     # it just created down with it (forge-verified pattern: with the
     # cleanup on, every failed attempt deleted the claims and operator
     # CRs it had just applied, and the next attempt started from
-    # nothing). This venue's 0.2.204 → 0.2.271 jump carries first-time
+    # nothing). This venue's 0.2.204 → 0.2.275 jump carries first-time
     # provisioning (per-service ArangoDB users, the agent store, searxng,
     # the realm convergence) — an attempt that misses its window must
     # leave an incremental state for the retry, not a clean slate.
