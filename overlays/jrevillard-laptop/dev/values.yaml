@@ -328,6 +328,15 @@ data:
     # the locally built okf-server image carrying the agent-run-API serve leg,
     # so the live serve run exercises THIS branch's code (stock images validate
     # nothing). pullPolicy Never: the bare name resolves on the node only.
+    # ISSUE-2460 VALIDATION (temporary, reverted after the run): the
+    # okf-server tier's OIDC discovery must be fetched container-reachably —
+    # the realm's pinned public origin refuses from inside the cluster.
+    # KEYCLOAK_DISCOVERY_URL pins the discovery HOST only; the document
+    # still publishes the realm's public issuer, so verification agrees.
+    services:
+      okf-server:
+        env:
+          KEYCLOAK_DISCOVERY_URL: "http://keycloak-service.genieai.svc.cluster.local:8080/auth/realms/genie/.well-known/openid-configuration"
     okf:
       # ISSUE-2460 VALIDATION (temporary): the Testing Lab lives in okf-server —
       # the tier comes up for the live serve-run validation, reverted after.
