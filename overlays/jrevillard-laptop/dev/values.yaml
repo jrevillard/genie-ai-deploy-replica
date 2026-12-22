@@ -158,15 +158,6 @@ data:
         # OPEA tier itself talks to the external GPU API at the
         # opea.gpu.nodeHost below.
         opeaHost: "chatqna.genieai.svc.cluster.local"
-      okf-server:
-        env:
-          # ISSUE-2460 VALIDATION (temporary, reverted after the run): the
-          # okf-server tier's OIDC discovery must be fetched container-reachably
-          # — the realm's pinned public origin refuses from inside the cluster.
-          # The document still publishes the realm's public issuer. List
-          # rows, not a map — the chart refuses a mapping under env:.
-          - name: KEYCLOAK_DISCOVERY_URL
-            value: "http://keycloak-service.genieai.svc.cluster.local:8080/auth/realms/genie/.well-known/openid-configuration"
     opea:
       # The slim image variants (issue #2000): the same service code, with
       # NO model stack in the image — no torch, no CUDA wheels, no local
@@ -231,6 +222,9 @@ data:
         # name the in-cluster service; reverted after the run.
         internalUrl: "http://keycloak-service.genieai.svc.cluster.local:8080/auth"
         jwksUrl: "http://keycloak-service.genieai.svc.cluster.local:8080/auth/realms/genie/protocol/openid-connect/certs"
+        # Container-reachable OIDC discovery (chart 0.2.282 knob): the realm's
+        # pinned public origin refuses from inside the cluster.
+        discoveryUrl: "http://keycloak-service.genieai.svc.cluster.local:8080/auth/realms/genie/.well-known/openid-configuration"
         # Realm convergence (kcc Job, post-install/post-upgrade hook).
         # Real client secrets come from the SealedSecrets below via
         # envSecrets rows; the chart's render-time guard requires every
