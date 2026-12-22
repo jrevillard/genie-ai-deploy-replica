@@ -1,0 +1,39 @@
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: genieai-identity-assets
+  namespace: flux-system
+spec:
+  interval: 10m0s
+  chart:
+    spec:
+      # Same path convention as the umbrella's release (helmrelease.yaml):
+      # the chart lives under charts/genieai-identity-assets/ in the
+      # genie-ai repo, not at the repo root. Without the prefix the
+      # helm-controller looks for <artifact>/genieai-identity-assets/
+      # and fails with 'invalid chart reference: no such file or
+      # directory'.
+      chart: charts/genieai-identity-assets
+      # The label names the chart the sourceRef branch tip serves (the
+      # identity chart's version on main once #3061 is merged).
+      # helm-controller reconciles on the branch tip and ignores this
+      # field for GitRepository sources — the label is the agreement
+      # bookkeeping only (K8s-WORKFLOW § "Why the overlay's version is a
+      # LABEL").
+      version: "0.1.2"
+      sourceRef:
+        kind: GitRepository
+        name: genie-ai
+        namespace: flux-system
+  releaseName: genieai-identity-assets
+  targetNamespace: genieai
+  # No install.createNamespace: the genieai namespace is owned by this
+  # Kustomization (namespace-genieai.yaml) and exists before any
+  # HelmRelease reconciles; helm-controller's default for the field is
+  # false, so omission is the no-create behavior.
+  #
+  # No values: the chart's only knob is `namespace` (default genieai),
+  # and the Keycloak CR mounts the keycloak-theme ConfigMap BY NAME from
+  # the umbrella's target namespace — the two releases must name the
+  # same namespace, and both defaults already agree. The chart renders
+  # unconditionally: installing the release IS the switch.
