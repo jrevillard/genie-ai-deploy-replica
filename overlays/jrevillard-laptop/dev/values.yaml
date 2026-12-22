@@ -322,6 +322,9 @@ data:
 # so the live serve run exercises THIS branch's code (stock images validate
 # nothing). pullPolicy Never: the bare name resolves on the node only.
 okf:
+  # ISSUE-2460 VALIDATION (temporary): the Testing Lab lives in okf-server —
+  # the tier comes up for the live serve-run validation, reverted after.
+  enabled: true
   server:
     image:
       repository: genie-ai-okf-server
