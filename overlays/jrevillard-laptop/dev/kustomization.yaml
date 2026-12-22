@@ -22,6 +22,11 @@ resources:
   - helmrepository-jetstack.yaml
   - helmrepository-observability.yaml
   - values.yaml
+  # The identity-assets release BEFORE the umbrella: the umbrella's
+  # dependsOn needs it Ready, and on the migrating venue the Flux apply
+  # order must not install the umbrella upgrade before the release that
+  # owns the keycloak-theme ConfigMap exists (#3100 runbook).
+  - helmrelease-identity-assets.yaml
   - helmrelease.yaml
   - helmrelease-kube-arangodb.yaml
   - helmrelease-cert-manager.yaml
