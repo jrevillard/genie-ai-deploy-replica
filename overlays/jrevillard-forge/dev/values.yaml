@@ -183,12 +183,17 @@ data:
           NODE_TLS_REJECT_UNAUTHORIZED: "0"
           # The agentic translation leg's allowances (#2353): both are
           # REQUIRED fail-closed when agent.enabled is true, and the chart
-          # refuses the render without them. Sized from the leg's own
-          # reference values (the suite drives it at 10000 tokens over 10
-          # calls); the budget is the deployment's choice, so re-size from
-          # a measured long answer per docs/agent-budget-deadline-pairs.md.
-          AGENT_TRANSLATION_MAX_TOKENS: "10000"
-          AGENT_TRANSLATION_MAX_CALLS: "10"
+          # refuses the render without them. The allowance is the TURN's
+          # budget (the run's own usage is spent from it), so it covers the
+          # run's cap AND the translation's pass - the reference below is
+          # that sum (the run cap 30000 tokens / 12 calls, plus the
+          # translation pass 10000 tokens over 10 calls). An allowance below
+          # the run's own usage leaves the translation nothing to spend (the
+          # answer silently stays English). The budget is the deployment's
+          # choice, so re-size from a measured long answer per
+          # docs/agent-budget-deadline-pairs.md.
+          AGENT_TRANSLATION_MAX_TOKENS: "40000"
+          AGENT_TRANSLATION_MAX_CALLS: "22"
         # GPU-node translation API (vLLM, OpenAI-compatible). It is a named
         # API, so the application always uses it and the backend waits for
         # it to answer at startup. Requires the vllm-api-key Secret.

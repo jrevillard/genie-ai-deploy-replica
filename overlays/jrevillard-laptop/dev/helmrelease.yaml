@@ -46,7 +46,7 @@ spec:
       # bump, then one for each correction round that followed it). The
       # label follows THIS overlay's own sourceRef branch (main), not
       # another overlay's.
-      version: "0.2.294"
+      version: "0.2.295"
       sourceRef:
         kind: GitRepository
         name: genie-ai
