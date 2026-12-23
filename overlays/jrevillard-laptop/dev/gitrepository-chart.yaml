@@ -16,7 +16,7 @@ spec:
     # Trade-off: a broken commit lands in the cluster within 1m, no
     # gate. Acceptable for dev clusters (minikube, laptop); for prod,
     # gate at the merge-to-main step.
-    branch: fix/issue-2460-testing-lab-agent-run-api
+    branch: main
   # Credentials: the same Personal Access Token the deploy repo's own
   # GitRepository uses (the `flux-git-auth` Secret). The GitLab Agent
   # path works too, but it makes the laptop cluster depend on the

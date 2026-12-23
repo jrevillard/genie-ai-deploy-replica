@@ -83,32 +83,6 @@ data:
         enabled: true
         issuerName: selfsigned
     services:
-      # ISSUE-2460 VALIDATION (temporary): the RAGAS sidecar OOM-kills at the
-      # chart's 2Gi limit during testset generation (exit 137, measured on
-      # this venue) — the generation needs more than 2Gi. Map merge: only
-      # the memory limit moves; every other field keeps the chart default.
-      ragas-service:
-        # ISSUE-2460 VALIDATION (temporary): the local build carries the
-        # #3132 fixes (off-loop testset build + baked tiktoken vocabulary).
-        image:
-          repository: genie-ai-ragas-service
-          tag: issue-2460
-          pullPolicy: Never
-      # ISSUE-2460 VALIDATION (temporary): the E2E suite needs the venue to
-      # serve THIS checkout's build (the runner red-flags a stale venue).
-      backend:
-        image:
-          repository: genie-ai-backend
-          tag: issue-2460
-          pullPolicy: Never
-      frontend:
-        image:
-          repository: genie-ai-frontend
-          tag: issue-2460
-          pullPolicy: Never
-        resources:
-          limits:
-            memory: 3Gi
       clamav:
         resources:
           requests: { cpu: 100m, memory: 256Mi }
@@ -241,16 +215,6 @@ data:
         # (mixed content). Same origin the frontend already uses
         # (VUE_APP_KEYCLOAK_URL).
         publicUrl: "https://genieai.local:4443/auth"
-        # ISSUE-2460 VALIDATION (temporary): the okf-server tier validates
-        # callers' bearers and mints its service token — both need a
-        # container-reachable Keycloak; the browser URL refuses from inside
-        # (genieai.local resolves only at the edge). internalUrl + jwksUrl
-        # name the in-cluster service; reverted after the run.
-        internalUrl: "http://keycloak-service.genieai.svc.cluster.local:8080/auth"
-        jwksUrl: "http://keycloak-service.genieai.svc.cluster.local:8080/auth/realms/genie/protocol/openid-connect/certs"
-        # Container-reachable OIDC discovery (chart 0.2.282 knob): the realm's
-        # pinned public origin refuses from inside the cluster.
-        discoveryUrl: "http://keycloak-service.genieai.svc.cluster.local:8080/auth"
         # Realm convergence (kcc Job, post-install/post-upgrade hook).
         # Real client secrets come from the SealedSecrets below via
         # envSecrets rows; the chart's render-time guard requires every
@@ -352,19 +316,3 @@ data:
           # tag (imageTag + the runtime suffix), and chart 0.2.275 pulls
           # Always for any tag that is not a release version. An explicit
           # IfNotPresent here pinned the node's cached image instead.
-
-    # ISSUE-2460 VALIDATION OVERRIDE (temporary, reverted after the run):
-    # the locally built okf-server image carrying the agent-run-API serve leg,
-    # so the live serve run exercises THIS branch's code (stock images validate
-    # nothing). pullPolicy Never: the bare name resolves on the node only.
-    okf:
-      # ISSUE-2460 VALIDATION (temporary): the Testing Lab lives in okf-server —
-      # the tier comes up for the live serve-run validation, reverted after.
-      enabled: true
-      server:
-        # The tier's opt-in LLM legs (the publish auto-suggest at minimum).
-        vllmEndpoint: "https://ai.assembly.govstack.global:444/llm"
-        image:
-          repository: genie-ai-okf-server
-          tag: issue-2460
-          pullPolicy: Never
