@@ -130,16 +130,23 @@ data:
           # The agentic translation leg's allowances (#2353): both are
           # REQUIRED fail-closed when agent.enabled is true, and the chart
           # refuses the render without them. The allowance is the TURN's
-          # budget (the run's own usage is spent from it), so it covers the
-          # run's cap AND the translation's pass - the reference below is
-          # that sum (the run cap 30000 tokens / 12 calls, plus the
-          # translation pass 10000 tokens over 10 calls). An allowance below
-          # the run's own usage leaves the translation nothing to spend (the
-          # answer silently stays English). The budget is the deployment's
-          # choice, so re-size from a measured long answer per
+          # budget (the run's own usage is spent
+          # from it), so it covers the run's own spend AND the translation's
+          # pass.
+          # TOKENS: the run's token cap (30000) plus the pass (the leg's own
+          # reference: 10000) = 40000 - the run's tokens are counted once.
+          # CALLS: the residual contract charges the run's calls as
+          # `model_calls + aux_model_calls`, and the run's fleet tally counts
+          # its auxiliary calls (the grounding judge, the preparation
+          # translation) in BOTH counters - so the run's charged calls are
+          # bounded by the fleet cap TWICE over (12 + 12 = 24), and the pass
+          # needs its own core count (10) on top: 24 + 10 = 34.
+          # An allowance below the run's own usage leaves the translation
+          # nothing to spend (the answer silently stays English). The budget is
+          # the deployment's choice, so re-size from a measured long answer per
           # docs/agent-budget-deadline-pairs.md.
           AGENT_TRANSLATION_MAX_TOKENS: "40000"
-          AGENT_TRANSLATION_MAX_CALLS: "22"
+          AGENT_TRANSLATION_MAX_CALLS: "34"
           # The GPU node's vLLM endpoints serve a self-signed certificate
           # (env Section 14 remote-GPU mode; compose passes the same
           # variable). Without it the backend's translation health check
