@@ -40,13 +40,13 @@ spec:
       # on the branch tip and ignores this field for GitRepository
       # sources — the label is the agreement bookkeeping only
       # (K8s-WORKFLOW § "Why the overlay's version is a LABEL").
-      # 0.2.304 — the chart version main's tip carries once #3127's Phase 1
+      # 0.2.305 — the chart version main's tip carries once #3127's Phase 1
       # MR (the agentic path as the default answering path) merges: the
-      # chart's version moved 0.2.287 → 0.2.304 there (the flip's own
+      # chart's version moved 0.2.287 → 0.2.305 there (the flip's own
       # bump, then one for each correction round that followed it). The
       # label follows THIS overlay's own sourceRef branch (main), not
       # another overlay's.
-      version: "0.2.304"
+      version: "0.2.305"
       sourceRef:
         kind: GitRepository
         name: genie-ai
